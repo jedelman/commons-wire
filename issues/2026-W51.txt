@@ -104,10 +104,10 @@ Power Explained <https://power-explained.jason-edelman.org/>, is whether
 a change is in the content (what a system says, how it looks) or in the
 routing (who and what it moves, and where).
 
-The flood insurance post’s authors frame the reform as a hard trade-off:
-“Policymakers face a difficult challenge: aligning insurance premiums
-more closely with risk without reducing coverage, particularly for
-lower-income households” (Liberty Street Economics
+The flood insurance post’s authors frame the policy problem as a hard
+trade-off: “Policymakers face a difficult challenge: aligning insurance
+premiums more closely with risk without reducing coverage, particularly
+for lower-income households” (Liberty Street Economics
 <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
 Theory expected coverage to rise: “In an idealized insurance market,
 moving to risk-based pricing should increase coverage” (Liberty Street
@@ -127,11 +127,13 @@ broad flood-zone classifications, as the authors describe the old ones,
 pooled properties of different risk together; pricing each property
 closer to its own risk lowers some bills and raises others, and by the
 authors’ account the bills rose most where old premiums were farthest
-below expected losses. Where they rose most, some left the pool. Two
-limits on that reading: the authors present the reform as a real
-trade-off between accuracy and coverage, and their income comparisons
-are by census tract, so they show where coverage fell, not which
-households let it go.
+below expected losses. They measure renewals by flood risk, not by how
+much each bill changed; on their account, the higher-risk properties,
+whose bills likely rose most, were the ones less likely to stay in the
+pool. Two limits on that reading: the authors present the reform as a
+real trade-off between accuracy and coverage, and their income
+comparisons are by census tract, so they show where coverage fell, not
+which households let it go.
 
 Our reading: the Roosevelt brief’s tools can be sorted the same way, by
 where they send public money. Subsidies send it to private firms; public
@@ -152,24 +154,25 @@ position in relation to private industry and to apply conditionalities
 to ensure that cities mold the industrial composition of a city toward
 socially and economically beneficial arenas” (Roosevelt Institute
 <https://rooseveltinstitute.org/publications/cities-that-build/>). Our
-reading: the knowledge problem the brief names sits close to the
-framework’s point about the epistemic limits of centralization (a city
-has to know what firms would do without its money), though the brief’s
-answer is bargaining power and conditions, not fewer subsidies.
+reading: the brief names an information problem (a city has to know what
+firms would do without its money), and its answer is bargaining power
+and conditions, not fewer subsidies.
 
-Our reading: rent-sharing is a routing question, how a firm’s gains are
-divided between its owners and its workers. If the wage paper’s authors
-are right, the consensus figure for it understates it.
+Our reading: rent-sharing bears on a routing question, how a firm’s
+gains are divided between its owners and its workers. If the wage
+paper’s authors are right, wages track a firm’s productivity more
+closely than the consensus figure held.
 
 THE COMMUNE LAYER
 
 The framework asks where people route care, knowledge and resources
 through each other rather than through a market or a state. None of this
-week’s items studies that layer directly; one touches it.
+week’s items shows that layer.
 
-Among the stakeholder recommendations the Terner Center post reports is
-help for providers to “transfer properties to mission-driven owners
-where needed” (Terner Center
+The nearest is a question, not an example. Among the stakeholder
+recommendations the Terner Center post reports is help for providers to
+“transfer properties to mission-driven owners where needed” (Terner
+Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
 Our reading: the question for supportive housing isn’t only whether more
 money arrives, but whose hands the buildings are in when the reserves
@@ -189,9 +192,10 @@ WHAT WE DON'T KNOW
   and physical condition of PSH at the property level” (Terner Center
   <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
 - The Roosevelt brief cites evaluations we didn’t check, among them an
-  estimate that business services “boost incomes by 5 percent, pay for
-  themselves in fiscal terms, and are 2.5 times more effective at
-  creating jobs than business subsidies” (Roosevelt Institute
+  estimate by Bartik (2026) that business services “boost incomes by 5
+  percent, pay for themselves in fiscal terms, and are 2.5 times more
+  effective at creating jobs than business subsidies” (Roosevelt
+  Institute
   <https://rooseveltinstitute.org/publications/cities-that-build/>). It
   lists examples of each tool, and says their “inclusion here is not an
   endorsement of any one approach” (Roosevelt Institute
