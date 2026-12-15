@@ -60,6 +60,12 @@ export function normalize(s) {
     .toLowerCase();
 }
 
+/**
+ * normalize, and the spaces that markup leaves inside a sentence folded too: "<em>public options</em>, in which"
+ * reads as "public options , in which" once its tags are gone. Quotes and source texts are both compared in this form.
+ */
+export const matchable = (s) => normalize(s).replace(/ ([.,;:!?)\]’'"])/g, '$1').replace(/([(\[]) /g, '$1');
+
 /** Text with words broken across lines (a PDF's "regu- lation") joined back up. (research watch) */
 export const dehyphenate = (s) => String(s).replace(/(\p{L})- (\p{L})/gu, '$1$2');
 

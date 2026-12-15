@@ -1,13 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalize, htmlToText, decodeEntities, parseFrontMatter, bodyFigures, extractNumbers, numberIn, isoWeek, parseFeed,
+  normalize, matchable, htmlToText, decodeEntities, parseFrontMatter, bodyFigures, extractNumbers, numberIn, isoWeek, parseFeed,
   feedLinks, pageLinks, researchLink, parseRobots, robotsDecision, canRead, fetchReadable, Closed, quotesIn, blocks, feedTexts,
 } from '../scripts/lib.mjs';
 import { fakeFetch, fixture, web } from './helpers.mjs';
 
 test('normalize folds case, curly quotes, dashes, spaces and soft hyphens', () => {
   assert.equal(normalize('  “Shared” Owner’s — co­op…  '), '"shared" owner\'s - coop...');
+});
+
+test('matchable folds the spaces markup leaves before punctuation', () => {
+  const page = matchable(htmlToText('<p>A final set are <strong>public options</strong>, in which ( <em>see</em> ) the <a href="#">city</a>.</p>'));
+  assert.ok(page.includes(matchable('public options, in which (see) the city.')));
 });
 
 test('htmlToText drops scripts and styles and decodes entities', () => {

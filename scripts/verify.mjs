@@ -13,7 +13,8 @@
 // “…” is a quotation, and every figure appears in a source. What it checks, for each issue:
 //   - the front matter (title, summary, week, date, items, proposed) and the sections in wire/issue.json, in order;
 //   - every “…” passage is verbatim in the text of its item's text_url, after whitespace, case and entity
-//     normalisation, fetched only where robots.txt and Content-Signal allow it on every hop;
+//     normalisation (and folding the spaces markup leaves before punctuation), fetched only where robots.txt and
+//     Content-Signal allow it on every hop;
 //   - each quote is followed, in the same paragraph, by a link to its item, and quotes come from 3 or more items;
 //   - every figure in the body appears in the text of an item the issue quotes (dates and week numbers excepted);
 //   - no @handles, no links but the items, power-explained.jason-edelman.org and this repo's pages;
@@ -28,7 +29,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  ROOT, AGENT, Closed, fetchReadable, readCapped, decodeBody, isPdf, isXml, feedTexts, htmlToText, normalize, dehyphenate,
+  ROOT, AGENT, Closed, fetchReadable, readCapped, decodeBody, isPdf, isXml, feedTexts, htmlToText, normalize, matchable, dehyphenate,
   parseFrontMatter, units, blocks, quotesIn, LINK, bodyFigures, numberIn, hostOf, allowedLink, isoWeek, readJSON,
   loadSources, loadFormat, issueFiles, WEEK_FILE,
 } from './lib.mjs';
@@ -133,7 +134,7 @@ export function textGetter({ fetch: f = fetch, robots = new Map(), cacheDir = jo
     }
   }
   const get = async (url) => {
-    if (!mem.has(url)) mem.set(url, read(url).then((c) => (c.error ? { texts: [], error: c.error } : { texts: c.texts.map(normalize), error: null })));
+    if (!mem.has(url)) mem.set(url, read(url).then((c) => (c.error ? { texts: [], error: c.error } : { texts: c.texts.map(matchable), error: null })));
     return mem.get(url);
   };
   get.cleanup = () => { if (tmp.dir) rmSync(tmp.dir, { recursive: true, force: true }); };
@@ -257,7 +258,7 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
       fetched++;
       const t = await getText(q.item.text_url);
       if (t.error) P(`line ${q.line}: couldn't read ${q.item.id}'s text at ${q.item.text_url} (${t.error})`);
-      else if (!t.texts.some((x) => x.includes(normalize(q.quote)))) P(`line ${q.line}: not verbatim in ${q.item.id}'s text (${q.item.text_url}): “${q.quote}”`);
+      else if (!t.texts.some((x) => x.includes(matchable(q.quote)))) P(`line ${q.line}: not verbatim in ${q.item.id}'s text (${q.item.text_url}): “${q.quote}”`);
     }
     const quotedUrls = [...new Set(quotes.map((q) => q.item.text_url))];
     for (const n of figures) {

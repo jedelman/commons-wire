@@ -262,7 +262,7 @@ export function issueText(issue) {
     else out.push(wrap(plainInline(b.text)), '');
   }
   out.push('', 'WHAT THIS ISSUE READ', '');
-  issue.items.forEach((it, i) => out.push(wrap(`${i + 1}. ${it.title}`), wrap(`${it.source}, ${readNote(it)}`, 72, '   '), `   ${it.url}`, ''));
+  issue.items.forEach((it, i) => out.push(wrap(`${i + 1}. ${it.title}`, 69).replace(/\n/g, '\n   '), wrap(`${it.source}, ${readNote(it)}`, 72, '   '), `   ${it.url}`, ''));
   out.push('--', wrap(`On the web: ${SITE}issues/${issue.week}.html`), wrap(`Commons Wire is weekly, and part of Power Explained: ${POWER_EXPLAINED}`), wrap("Quotations are their authors'; each links to its source."), '');
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
