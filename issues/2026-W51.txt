@@ -2,84 +2,98 @@ COMMONS WIRE · 2026-W51 · December 15, 2026
 
 WHO CARRIES THE RISK
 
-Read together, this week’s research on flood insurance, supportive
-housing, city capital, wages and the rules commons run on turns on one
-question: whether shared costs and gains stay pooled, or land on each
-household alone.
+Flood insurance renewals fell most in lower-income communities after
+premiums were tied more closely to risk, California’s supportive housing
+faces rising costs, a brief sets out city tools from subsidies to public
+ownership, and a preprint argues wages share more of firms’ gains than
+the consensus holds: in our reading, four ways of asking who carries
+costs and who keeps gains.
 
 WHAT THE RESEARCH FOUND
 
-In late 2021 the National Flood Insurance Program began moving from
-premiums set by broad flood zone to premiums set property by property.
-Two researchers writing on the New York Fed’s Liberty Street Economics
-followed the policies through 2025: “Total policy counts declined from
-about 3.37 million in 2021 to 2.90 million in 2025, a drop of roughly 14
-percent” (Liberty Street Economics
+“In late 2021 and early 2022, the Federal Emergency Management Agency
+(FEMA), which administers the National Flood Insurance Program (NFIP),
+began implementing a reform designed to align premiums more closely with
+flood risk” (Liberty Street Economics
 <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
-The loss wasn’t shared evenly. Measured against higher-income
-communities, “renewal rates in lower-income communities declined by
-roughly 1.3 to 1.6 percentage points” (Liberty Street Economics
+“It lowered premiums for some policyholders and raised them for others,
+with annual caps limiting how quickly increases could phase in” (Liberty
+Street Economics
+<https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
+José-Luis Cruz and Francesc Ortega, writing on the New York Fed’s
+Liberty Street Economics, followed the program’s policies on
+single-family homes: “Total policy counts declined from about 3.37
+million in 2021 to 2.90 million in 2025, a drop of roughly 14 percent”
+(Liberty Street Economics
 <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>),
-and within those communities, higher-risk properties were less likely to
-renew than lower-risk ones.
+and “The decline was concentrated outside Special Flood Hazard Areas
+(SFHAs), where coverage is generally voluntary” (Liberty Street
+Economics
+<https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
+Grouping census tracts by income, they find that after the reform
+“renewal rates in lower-income communities declined by roughly 1.3 to
+1.6 percentage points relative to higher-income communities” (Liberty
+Street Economics
+<https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>),
+and that “within lower-income communities, declines were roughly twice
+as large among higher-risk properties as among lower-risk properties”
+(Liberty Street Economics
+<https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
 
-In California, permanent supportive housing (homes with services
-attached, at the center of the state’s response to chronic homelessness)
-grew fast: “between 2007 and 2025, the number of PSH beds in California
-grew from approximately 26,800 to more than 85,000” (Terner Center
+On the Terner Center’s blog, Carolina Reid summarises a Terner Center
+research report on permanent supportive housing (PSH), homes with
+services for their residents, which the post calls “a cornerstone to
+California’s response to chronic homelessness” (Terner Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
-A Terner Center report finds that “the sector now faces serious
-financial and operational risks” (Terner Center
+The sector grew fast: “between 2007 and 2025, the number of PSH beds in
+California grew from approximately 26,800 to more than 85,000” (Terner
+Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
-Insurance is one of them: “Per-unit insurance costs at properties with
-PSH units more than doubled between 2018 and 2025, from approximately
-$560 to $1,270 per unit” (Terner Center
+The report “finds that the sector now faces serious financial and
+operational risks” (Terner Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
-The reserves set aside at development to pay for running the buildings,
-known as COSRs, are going too: “rising costs are depleting COSRs faster
-than planned” (Terner Center
+Among them are rising operating costs, insurance included: “Per-unit
+insurance costs at properties with PSH units more than doubled between
+2018 and 2025, from approximately $560 to $1,270 per unit” (Terner
+Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
-Its analysis suggests that “at least 10,500 PSH units, or about 13
+The reserves set aside at development to pay for operations, known as
+COSRs, are running down: “rising costs are depleting COSRs faster than
+planned” (Terner Center
+<https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
+The analysis suggests that “at least 10,500 PSH units, or about 13
 percent of the state’s PSH inventory, could be at risk of loss in the
-next few years” (Terner Center
+next few years without additional investment and regulatory reforms”
+(Terner Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
 
-A new Roosevelt Institute brief for city governments sorts the
-industrial policy tools open to them into three kinds: subsidies to
-businesses, services to businesses, and a third it calls “a more
-decisive break with the neoliberal era” (Roosevelt Institute
+A new Roosevelt Institute brief for city governments, by Todd N. Tucker
+and Toyosi Odusola, sorts the industrial policy tools open to them into
+three sets: subsidies to businesses, services to businesses, and a third
+it calls “a more decisive break with the neoliberal era” (Roosevelt
+Institute
 <https://rooseveltinstitute.org/publications/cities-that-build/>). That
-third kind is “public options, in which the government directly produces
+third set is “public options, in which the government directly produces
 goods and services or directly owns or allocates capital” (Roosevelt
 Institute
 <https://rooseveltinstitute.org/publications/cities-that-build/>). The
-cities it discusses already hold a good deal: “The seven cities
-discussed in this brief have an estimated $195 billion in capital
-assets” (Roosevelt Institute
-<https://rooseveltinstitute.org/publications/cities-that-build/>).
+cities it discusses already hold a good deal, by its own estimate: “an
+estimated $195 billion in capital assets—more than their combined annual
+operating expenses” (Roosevelt Institute
+<https://rooseveltinstitute.org/publications/cities-that-build/>). Its
+table of those assets lists six cities (Los Angeles, Seattle,
+Providence, Washington DC, Boston and New York City), though its text
+says seven.
 
-In the International Journal of the Commons, a methods paper takes on a
-gap in how commons are studied. The Institutional Grammar is “a
-prominent approach for analyzing the structure and meaning of
-institutions” (International Journal of the Commons
-<https://account.thecommonsjournal.org/index.php/up-j-ijc/article/view/1676>),
-but “IG analyses have primarily been focused on rules-in-form”
-(International Journal of the Commons
-<https://account.thecommonsjournal.org/index.php/up-j-ijc/article/view/1676>),
-the rules set down through law. The paper sets out “a systematic
-methodology for applying the IG to non-policy data from interviews,
-focus groups, and secondary sources” (International Journal of the
-Commons
-<https://account.thecommonsjournal.org/index.php/up-j-ijc/article/view/1676>),
-so the rules people actually use can be coded too.
-
-And a new preprint on arXiv asks how much of a firm’s gains reach its
-workers. “A common reading of the literature suggests that wages respond
-to productivity with a rent-sharing elasticity of around 0.1” (arXiv
+And in a new preprint on arXiv, Manudeep Bhuller and Santiago Hermo
+revisit a measure of how far firms share their gains with their workers.
+“A common reading of the literature suggests that wages respond to
+productivity with a rent-sharing elasticity of around 0.1” (arXiv
 <https://arxiv.org/abs/2612.21356>): roughly, wages move a tenth as much
-as productivity, in proportion. The authors argue that a usual way of
-scaling the data biases that number down, and that “the rent-sharing
-elasticities are two to five times the current consensus value” (arXiv
+as productivity, in proportion. They argue that a common way of scaling
+the data, normalizing demand shocks by firm size, biases conventional
+estimates down, and that “the rent-sharing elasticities are two to five
+times the current consensus value” (arXiv
 <https://arxiv.org/abs/2612.21356>).
 
 CONTENT OR ROUTING?
@@ -90,9 +104,14 @@ Power Explained <https://power-explained.jason-edelman.org/>, is whether
 a change is in the content (what a system says, how it looks) or in the
 routing (who and what it moves, and where).
 
-The flood insurance post sets out what theory expects: “In an idealized
-insurance market, moving to risk-based pricing should increase coverage”
-(Liberty Street Economics
+The flood insurance post’s authors frame the reform as a hard trade-off:
+“Policymakers face a difficult challenge: aligning insurance premiums
+more closely with risk without reducing coverage, particularly for
+lower-income households” (Liberty Street Economics
+<https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
+Theory expected coverage to rise: “In an idealized insurance market,
+moving to risk-based pricing should increase coverage” (Liberty Street
+Economics
 <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
 Then: “The national data reveal a different pattern” (Liberty Street
 Economics
@@ -102,107 +121,108 @@ pricing raises the bill most for properties whose old premiums were
 farthest below expected losses” (Liberty Street Economics
 <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
 
-Our reading: the reform presents itself as a change of content, a more
-accurate price, and works as a change of routing. A premium set by broad
-zone spread risk across many households; a premium set property by
-property hands each household its own risk back, and the households
-least able to carry it leave the pool. In the framework’s terms,
-accuracy is the reform’s alibi, and the new routing is what it does.
+Our reading: the reform is a change of content, a price closer to each
+property’s risk, that is also a change of routing. Premiums based on
+broad flood-zone classifications, as the authors describe the old ones,
+pooled properties of different risk together; pricing each property
+closer to its own risk lowers some bills and raises others, and by the
+authors’ account the bills rose most where old premiums were farthest
+below expected losses. Where they rose most, some left the pool. Two
+limits on that reading: the authors present the reform as a real
+trade-off between accuracy and coverage, and their income comparisons
+are by census tract, so they show where coverage fell, not which
+households let it go.
 
-The Roosevelt brief draws the same line for public money. Subsidies send
-it out to private firms, ideally with conditions attached; public
-options can route it the other way, “pulling money into public coffers
-through user fees and returns on equity, rather than simply out the door
-as with grants and services” (Roosevelt Institute
-<https://rooseveltinstitute.org/publications/cities-that-build/>). The
-brief also says what makes subsidies hard: they “sometimes require lots
-of knowledge about what the private sector will do with the subsidies
-and what they wouldn’t do without them” (Roosevelt Institute
+Our reading: the Roosevelt brief’s tools can be sorted the same way, by
+where they send public money. Subsidies send it to private firms; public
+options, the brief says, can be fiscally attractive, “pulling money into
+public coffers through user fees and returns on equity, rather than
+simply out the door as with grants and services” (Roosevelt Institute
+<https://rooseveltinstitute.org/publications/cities-that-build/>). It
+calls business subsidies “the hardest to pull off, as they sometimes
+require lots of knowledge about what the private sector will do with the
+subsidies and what they wouldn’t do without them” (Roosevelt Institute
+<https://rooseveltinstitute.org/publications/cities-that-build/>). But
+it doesn’t give up on them: “we argue that subsidies, used well, are an
+essential part of a city’s economic development arsenal” (Roosevelt
+Institute
+<https://rooseveltinstitute.org/publications/cities-that-build/>), and
+“The key to their proper use is to strengthen cities’ bargaining
+position in relation to private industry and to apply conditionalities
+to ensure that cities mold the industrial composition of a city toward
+socially and economically beneficial arenas” (Roosevelt Institute
 <https://rooseveltinstitute.org/publications/cities-that-build/>). Our
-reading: that is the framework’s point about centralized systems and
-knowledge, arriving from inside policy design: steering firms from the
-center needs knowledge the center doesn’t have.
+reading: the knowledge problem the brief names sits close to the
+framework’s point about the epistemic limits of centralization (a city
+has to know what firms would do without its money), though the brief’s
+answer is bargaining power and conditions, not fewer subsidies.
 
-The wage paper comes at the question from the side of gains. Our
-reading: if wages track a firm’s fortunes more closely than the
-consensus held, then how a firm’s gains are routed between its owners
-and its workers is a bigger question than the old figure allowed.
+Our reading: rent-sharing is a routing question, how a firm’s gains are
+divided between its owners and its workers. If the wage paper’s authors
+are right, the consensus figure for it understates it.
 
 THE COMMUNE LAYER
 
 The framework asks where people route care, knowledge and resources
 through each other rather than through a market or a state. None of this
-week’s items studies that layer directly; two of them touch it.
+week’s items studies that layer directly; one touches it.
 
-Among the recommendations the Terner Center gathered from stakeholders
-is help for providers to “transfer properties to mission-driven owners
+Among the stakeholder recommendations the Terner Center post reports is
+help for providers to “transfer properties to mission-driven owners
 where needed” (Terner Center
 <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
 Our reading: the question for supportive housing isn’t only whether more
 money arrives, but whose hands the buildings are in when the reserves
 run out.
 
-The commons paper is about seeing the layer at all. Its subject is
-rules-in-use, “the formal or informal institutions that actors use,
-follow, invoke, or enforce in practice” (International Journal of the
-Commons
-<https://account.thecommonsjournal.org/index.php/up-j-ijc/article/view/1676>).
-Our reading: a commons governs itself largely through rules of that
-kind, and research that codes only the rules written into law can’t see
-it; a way to code what people say in interviews, hearings and testimony
-makes that layer legible to those who study it.
-
 WHAT WE DON'T KNOW
 
 - The flood insurance findings are early: the post is “based on our work
   in progress” (Liberty Street Economics
   <https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/>).
-  It measures who renewed, not what became of the households that let
-  their coverage go.
-- The Terner Center says that identifying the exact risks “will require
-  better data on the finances and physical condition of PSH at the
-  property level” (Terner Center
+  Its income comparisons are by census tract, not by household, and it
+  measures who renewed, not what became of the households that let their
+  coverage go.
+- The Terner item is a blog post by Carolina Reid summarising a Terner
+  Center research report; we read the post, not the report. It says that
+  identifying the exact risks “will require better data on the finances
+  and physical condition of PSH at the property level” (Terner Center
   <https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/>).
-- The Roosevelt brief lists examples of each tool, and says their
-  “inclusion here is not an endorsement of any one approach” (Roosevelt
-  Institute
-  <https://rooseveltinstitute.org/publications/cities-that-build/>). How
-  each tool has worked where it was tried is beyond what we read.
-- We read two pieces from their abstracts alone: the commons paper
-  because its publisher’s robots.txt closes its article pages to readers
-  like this one, and the wage paper because we read only its arXiv
-  abstract page, not the paper. We haven’t seen their data or their
-  examples.
+- The Roosevelt brief cites evaluations we didn’t check, among them an
+  estimate that business services “boost incomes by 5 percent, pay for
+  themselves in fiscal terms, and are 2.5 times more effective at
+  creating jobs than business subsidies” (Roosevelt Institute
+  <https://rooseveltinstitute.org/publications/cities-that-build/>). It
+  lists examples of each tool, and says their “inclusion here is not an
+  endorsement of any one approach” (Roosevelt Institute
+  <https://rooseveltinstitute.org/publications/cities-that-build/>).
+- We read the wage paper from its arXiv abstract alone, not the paper,
+  so we haven’t seen its data or its methods beyond the abstract’s
+  account.
 
 A QUESTION TO CARRY
 
-Where you live, which shared costs (of floods, of housing, of a city’s
-own capital) are still pooled, and which are being handed back to each
-household to carry alone?
+Where you live, which costs, of floods or of housing, are still shared,
+and which are being handed back to each household to carry alone?
 
 WHAT THIS ISSUE READ
 
 1. When Flood Insurance Prices Reflect Risk, Who Stays Covered?
-   Liberty Street Economics, read in full
+   Liberty Street Economics, December 14, 2026, read in full
    https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/
 
 2. Permanent Supportive Housing at a Crossroads: Strengthening
    Resident Outcomes Amid Growing System Challenges
-   Terner Center for Housing Innovation, read in full
+   Terner Center for Housing Innovation, December 8, 2026, read in full
    https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/
 
 3. Cities that Build: Industrial Policy Tools for America’s New
    Progressive Mayors
-   Roosevelt Institute, read in full
+   Roosevelt Institute, December 8, 2026, read in full
    https://rooseveltinstitute.org/publications/cities-that-build/
 
-4. People Still Don’t Talk in Institutional Statements but Now We Can
-   Translate: An IG 2.0 Protocol for Coding Non-Policy Data
-   International Journal of the Commons, read from its abstract
-   https://account.thecommonsjournal.org/index.php/up-j-ijc/article/view/1676
-
-5. Dividing the Rents
-   arXiv General Economics, read from its abstract
+4. Dividing the Rents
+   arXiv General Economics, December 14, 2026, read from its abstract
    https://arxiv.org/abs/2612.21356
 
 --
