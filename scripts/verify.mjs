@@ -12,6 +12,8 @@
 // every quote and fails any it can't find, and on autonomist's checks for its journal (worker/journal-core.js): only
 // “…” is a quotation, and every figure appears in a source. What it checks, for each issue:
 //   - the front matter (title, summary, week, date, items, proposed) and the sections in wire/issue.json, in order;
+//   - every item was published in the issue's window: the seven days before its date, through its date (`published`,
+//     the date the source gives, not when it was last updated);
 //   - every “…” passage is verbatim in the text of its item's text_url, after whitespace, case and entity
 //     normalisation (and folding the spaces markup leaves before punctuation), fetched only where robots.txt and
 //     Content-Signal allow it on every hop;
@@ -34,13 +36,19 @@ import {
   loadSources, loadFormat, issueFiles, WEEK_FILE,
 } from './lib.mjs';
 
-export const MAX_ITEMS = 12, MAX_PER_SOURCE = 3, MIN_QUOTED_ITEMS = 3, MAX_QUOTE = 600;
+export const MAX_ITEMS = 12, MAX_PER_SOURCE = 3, MIN_QUOTED_ITEMS = 3, MAX_QUOTE = 600, WINDOW_DAYS = 7;
 const KEYS = ['title', 'summary', 'week', 'date', 'items', 'proposed'];
-const ITEM_KEYS = ['id', 'title', 'url', 'source', 'read', 'text_url'];
+const ITEM_KEYS = ['id', 'title', 'url', 'source', 'published', 'read', 'text_url'];
 const STATUSES = ['reviewed', 'proposed', 'approved', 'rejected'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const https = (u) => /^https:\/\/[^/\s]+/.test(String(u || ''));
 const validDay = (d) => DAY.test(String(d)) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d);
+
+/** An issue's window: the seven days before its date, through its date, as [first, last] (YYYY-MM-DD). */
+export function windowOf(date) {
+  const first = new Date(Date.parse(date + 'T00:00:00Z') - WINDOW_DAYS * 86400000).toISOString().slice(0, 10);
+  return [first, date];
+}
 
 /** The hosts a source answers to: its own, its feed's and its site's. */
 export const hostsOf = (s) => [s.host, hostOf(s.feed || ''), hostOf(s.site || '')].filter(Boolean).map((h) => h.toLowerCase().replace(/^www\./, ''));
@@ -173,6 +181,11 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
     if (urls.has(it.url)) P(`${at}: ${it.url} is listed twice`);
     urls.add(it.url);
     if (it.text_url && !https(it.text_url)) P(`${at}: text_url must be an https address`);
+    if (it.published && !validDay(it.published)) P(`${at}: published must be the date the source gives (YYYY-MM-DD)`);
+    else if (it.published && validDay(meta.date)) {
+      const [first, last] = windowOf(meta.date);
+      if (it.published < first || it.published > last) P(`${at}: published ${it.published}, outside the issue's window (${first} to ${last})`);
+    }
     if (it.read && !['page', 'abstract'].includes(it.read)) P(`${at}: read must be "page" or "abstract"`);
     if (it.read === 'page' && it.text_url && it.url && it.text_url !== it.url) P(`${at}: read is "page", so text_url must be the item's url`);
     const key = String(it.source || '').trim().toLowerCase();

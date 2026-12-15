@@ -241,8 +241,10 @@ const attr = (attrs, name) => (String(attrs).match(new RegExp(`(?:^|\\s)${name}\
 const unCdata = (s) => String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c) => esc(c));
 const plainOf = (inner) => tidy(htmlToText(htmlToText(unCdata(inner))));
 const absolute = (u, base) => { try { return new URL(decodeEntities(String(u).trim()), base || undefined).toString(); } catch { return ''; } };
+// An item's date fields, publication first; <updated> only when there's nothing else.
+const FEED_DATES = ['published', 'pubdate', 'dc:date', 'prism:publicationdate', 'prism:coverdate', 'issued', 'updated'];
 
-/** { title, items: [{ title, link, date (YYYY-MM-DD or ''), summary }] }, or throws if it isn't a feed. */
+/** { title, items: [{ title, link, date (YYYY-MM-DD: when published, or ''), summary }] }, or throws if it isn't a feed. */
 export function parseFeed(xml, base = '') {
   const s = String(xml);
   const low = lowerAscii(s);
@@ -266,7 +268,9 @@ export function parseFeed(xml, base = '') {
       link = l ? absolute(plainOf(l.inner) || attr(l.attrs, 'href') || '', base) : '';
       if (!link) link = absolute(attr(b.attrs, 'rdf:about') || '', base);
     }
-    const d = firstElement(inner, ['pubdate', 'dc:date', 'published', 'updated', 'prism:publicationdate', 'prism:coverdate'], il);
+    // the publication date, chosen by name and not by where it sits: Atom feeds (OJS journals among them) put <updated>
+    // before <published>, and an item's window counts from when it was published, not last edited
+    const d = FEED_DATES.map((n) => firstElement(inner, [n], il)).find((e) => e && Number.isFinite(Date.parse(plainOf(e.inner))));
     const parsed = d ? Date.parse(plainOf(d.inner)) : NaN;
     // the longest of the fields an abstract may be in (Wiley's feed gives only the journal's name in <description>,
     // and the abstract in <dc:description> and <content:encoded>)

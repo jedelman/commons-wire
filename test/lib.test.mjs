@@ -63,7 +63,7 @@ test('quotes and blocks', () => {
   assert.deepEqual(b[2].items, ['item one more', 'item two']);
 });
 
-test('parseFeed reads RSS (the longest abstract field), Atom and RDF', () => {
+test('parseFeed reads RSS (the longest abstract field), Atom (the published date, not the updated) and RDF', () => {
   const rss = parseFeed(fixture('web/feed.xml'), 'https://journal.example/feed.xml');
   assert.equal(rss.title, 'Journal Example');
   assert.equal(rss.items.length, 3);
@@ -74,8 +74,9 @@ test('parseFeed reads RSS (the longest abstract field), Atom and RDF', () => {
   const atom = parseFeed(fixture('web/atom.xml'), 'https://atom.example/feed');
   assert.equal(atom.title, 'Atom Example');
   assert.deepEqual(atom.items.map((i) => [i.title, i.link, i.date, i.summary]), [
-    ['First entry', 'https://atom.example/a/1', '2026-12-10', 'One.'],
+    ['First entry', 'https://atom.example/a/1', '2026-12-04', 'One.'],   // <updated> comes first; <published> wins
     ['Second', 'https://atom.example/a/2', '2026-12-01', 'Two.'],
+    ['Third', 'https://atom.example/a/3', '2026-11-20', 'Three.'],      // only <updated>: used
   ]);
   const rdf = parseFeed(fixture('web/rdf.xml'));
   assert.deepEqual(rdf.items.map((i) => [i.title, i.link, i.date]), [['Paper one', 'https://rdf.example/p/1', '2026-12-12']]);

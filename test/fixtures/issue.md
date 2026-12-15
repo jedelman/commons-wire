@@ -8,18 +8,21 @@ items:
     title: "Rents in the sample"
     url: https://research.example/study
     source: "Research Example"
+    published: 2026-12-11
     read: page
     text_url: https://research.example/study
   - id: trusts
     title: "Land trusts in the region"
     url: https://journal.example/articles/7
     source: "Journal Example"
+    published: 2026-12-14
     read: abstract
     text_url: https://journal.example/feed.xml
   - id: brief
     title: "Public options & <b>more</b>"
     url: https://brief.example/brief
     source: "Brief Example"
+    published: 2026-12-08
     read: page
     text_url: https://brief.example/brief
 proposed:

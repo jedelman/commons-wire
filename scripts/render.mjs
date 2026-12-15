@@ -60,6 +60,8 @@ function bodyHtml(body, st) {
 }
 
 const readNote = (it) => (it.read === 'page' ? 'read in full' : 'read from its abstract');
+/** An item's source, publication date and how it was read, joined by `sep`. */
+const itemNote = (it, sep) => [it.source, it.published ? longDate(it.published) : '', readNote(it)].filter(Boolean).join(sep);
 
 // ── The site's look (scripts/generate_index.py)
 const FONTS = `  <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -120,7 +122,7 @@ const webStyle = {
 };
 
 export function issuePage(issue) {
-  const items = issue.items.map((it) => `        <li><a href="${esc(it.url)}" class="xl" target="_blank" rel="noopener">${esc(it.title)}</a><span class="read-meta">${esc(it.source)} · ${readNote(it)}</span></li>`).join('\n');
+  const items = issue.items.map((it) => `        <li><a href="${esc(it.url)}" class="xl" target="_blank" rel="noopener">${esc(it.title)}</a><span class="read-meta">${esc(itemNote(it, ' · '))}</span></li>`).join('\n');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -198,7 +200,7 @@ const emailStyle = {
 
 export function issueEmail(issue) {
   const web = `${SITE}issues/${issue.week}.html`;
-  const items = issue.items.map((it) => `<li style="font-family:${SERIF};font-size:15px;line-height:1.5;color:${C.ink};margin:0 0 10px;"><a href="${esc(it.url)}" style="color:${C.red};text-decoration:underline;">${esc(it.title)}</a><br><span style="font-family:${MONO};font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${C.mute};">${esc(it.source)} · ${readNote(it)}</span></li>`).join('\n');
+  const items = issue.items.map((it) => `<li style="font-family:${SERIF};font-size:15px;line-height:1.5;color:${C.ink};margin:0 0 10px;"><a href="${esc(it.url)}" style="color:${C.red};text-decoration:underline;">${esc(it.title)}</a><br><span style="font-family:${MONO};font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${C.mute};">${esc(itemNote(it, ' · '))}</span></li>`).join('\n');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -262,7 +264,7 @@ export function issueText(issue) {
     else out.push(wrap(plainInline(b.text)), '');
   }
   out.push('', 'WHAT THIS ISSUE READ', '');
-  issue.items.forEach((it, i) => out.push(wrap(`${i + 1}. ${it.title}`, 69).replace(/\n/g, '\n   '), wrap(`${it.source}, ${readNote(it)}`, 72, '   '), `   ${it.url}`, ''));
+  issue.items.forEach((it, i) => out.push(wrap(`${i + 1}. ${it.title}`, 69).replace(/\n/g, '\n   '), wrap(itemNote(it, ', '), 72, '   '), `   ${it.url}`, ''));
   out.push('--', wrap(`On the web: ${SITE}issues/${issue.week}.html`), wrap(`Commons Wire is weekly, and part of Power Explained: ${POWER_EXPLAINED}`), wrap("Quotations are their authors'; each links to its source."), '');
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }

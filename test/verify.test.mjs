@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkIssue, textGetter, sourcesProblems, can } from '../scripts/verify.mjs';
+import { checkIssue, textGetter, sourcesProblems, can, windowOf } from '../scripts/verify.mjs';
 import { fakeFetch, fixture, web, SECTIONS } from './helpers.mjs';
 
 const SOURCES = JSON.parse(fixture('sources.json'));
@@ -122,6 +122,21 @@ test('front matter: keys, week, date, items, limits', async () => {
   assert.ok(has(unknown.problems, /unknown key "author"/));
   const unlinked = GOOD.replace('proposed:', '  - id: extra\n    title: "Extra"\n    url: https://research.example/extra\n    source: "Other"\n    read: page\n    text_url: https://research.example/extra\nproposed:');
   assert.ok(has((await check(unlinked)).problems, /item extra: never linked in the body/));
+});
+
+test('every item was published in the window: the seven days before the issue\'s date, through it', async () => {
+  assert.deepEqual(windowOf('2026-12-15'), ['2026-12-08', '2026-12-15']);
+  assert.deepEqual(windowOf('2026-03-03'), ['2026-02-24', '2026-03-03']);
+  const pub = (d) => GOOD.replace('published: 2026-12-08', `published: ${d}`);
+  for (const d of ['2026-12-08', '2026-12-15']) assert.deepEqual((await check(pub(d))).problems, [], d);
+  const early = await check(pub('2026-12-04'));
+  assert.ok(has(early.problems, /item 3 \(brief\): published 2026-12-04, outside the issue's window \(2026-12-08 to 2026-12-15\)/));
+  const late = await check(pub('2026-12-16'));
+  assert.ok(has(late.problems, /published 2026-12-16, outside the issue's window/));
+  const bad = await check(pub('8 December 2026'));
+  assert.ok(has(bad.problems, /published must be the date the source gives \(YYYY-MM-DD\)/));
+  const missing = await check(GOOD.replace('    published: 2026-12-08\n', ''));
+  assert.ok(has(missing.problems, /item 3 \(brief\): published is missing/));
 });
 
 test('at most three items from one source', async () => {

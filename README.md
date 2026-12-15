@@ -15,8 +15,8 @@ The routine's protocol, which binds it, is [`ROUTINE.md`](ROUTINE.md).
 
 ## An issue
 
-`issues/<YYYY-Www>.md` is the issue: front matter that lists every item it read (with where its quoted text can be
-checked), then five sections, set in [`wire/issue.json`](wire/issue.json):
+`issues/<YYYY-Www>.md` is the issue: front matter that lists every item it read (with the date the source gives
+for it, and where its quoted text can be checked), then five sections, set in [`wire/issue.json`](wire/issue.json):
 
 - What the research found
 - Content or routing?
@@ -60,7 +60,8 @@ node scripts/render.mjs --check          # exits 1 if any page is behind its iss
 npm test                                 # the scripts' own tests (offline)
 ```
 
-`verify.mjs` checks each issue's front matter and sections; that every quotation is verbatim in its item's text (after
+`verify.mjs` checks each issue's front matter and sections; that every item was published in the issue's window
+(the seven days before its date, through its date); that every quotation is verbatim in its item's text (after
 whitespace and entity normalisation), fetched only where robots.txt and Content-Signal allow on every redirect hop;
 that quotes come from at least three items, each followed by a link to its item; that every figure in the body is in
 the text of an item the issue quotes (dates and week numbers excepted); and that there are no @handles and no links

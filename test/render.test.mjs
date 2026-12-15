@@ -27,7 +27,7 @@ test('the web page is in the site\'s look, escapes every text, and carries no sc
   assert.ok(html.includes('<strong>routing</strong>'));
   assert.ok(html.includes('<em>abstract</em>'));
   assert.ok(html.includes('<li>“Shared ownership &amp; limited equity kept homes affordable”'));
-  assert.ok(html.includes('read from its abstract'));
+  assert.ok(html.includes('<span class="read-meta">Journal Example · December 14, 2026 · read from its abstract</span>'));
   assert.ok(html.includes('href="../index.html"'));
 });
 
@@ -46,7 +46,7 @@ test('the plain text keeps the words and spells out the links', () => {
   assert.ok(txt.includes('WHAT THE RESEARCH FOUND'));
   assert.ok(txt.includes('(Research Example <https://research.example/study>)'));
   assert.ok(txt.includes('- “Shared ownership & limited equity'));
-  assert.ok(txt.includes('3. Public options & <b>more</b>'));
+  assert.ok(txt.includes('3. Public options & <b>more</b>\n   Brief Example, December 8, 2026, read in full\n   https://brief.example/brief'));
   assert.ok(!txt.includes('**'));
   for (const line of txt.split('\n')) assert.ok(line.length <= 72 || !line.includes(' ', 3), `wrapped: ${line}`);
   assert.equal(wrap('a b c', 3), 'a b\nc');
