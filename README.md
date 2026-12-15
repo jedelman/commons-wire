@@ -1,9 +1,14 @@
 # commons-wire
 
+> **Status, December 2026:** the daily run is off. Commons Wire is moving into
+> [autonomist](https://autonomist.jason-edelman.org/) as a publication on the academic
+> and economic side. This repo stays up as the pipeline's record and as something to
+> fork; manual runs still work from the Actions tab.
+
 A daily news digest that applies a specific analytical framework to current events.
 Runs autonomously via GitHub Actions. Posts committed to this repo as markdown.
 
-Built to feed [Power Explained](https://jedelman.github.io/power-explained) but
+Built to feed [Power Explained](https://power-explained.jason-edelman.org/) but
 designed to be forked and run against any analytical framework.
 
 ---
@@ -15,7 +20,7 @@ designed to be forked and run against any analytical framework.
 3. **Write** — items scoring 6+ become 400–700 word analytical posts
 4. **Commit** — posts are committed to `posts/` and pushed to this repo
 
-Runs daily at 7am UTC via GitHub Actions.
+Ran daily at 7am UTC via GitHub Actions until December 2026; now it runs only when started by hand.
 
 ---
 
@@ -67,7 +72,7 @@ Use the dry-run option to preview candidates before committing to writing.
 
 ## Workflow
 
-**Daily (automated):** Fetch + score runs at 7am UTC. Results committed to `scored/YYYY-MM-DD.json`. The Actions log shows candidates with scores and angles — review these and write posts here or manually.
+**Daily (automated, now off):** Fetch + score ran at 7am UTC. Results committed to `scored/YYYY-MM-DD.json`. The Actions log shows candidates with scores and angles — review these and write posts here or manually.
 
 **Manual dispatch:** Actions → Daily digest → Run workflow → choose mode:
 - `score-only` — fetch, score, commit results, print candidates (default)
