@@ -1,0 +1,10 @@
+{
+  "about": "The sections every issue has, in this order, as ## headings. A draft built from FRAMEWORK.md's key question (is this a content-level or a routing-level change?), for Jason to change. scripts/verify.mjs reads them from here.",
+  "sections": [
+    "What the research found",
+    "Content or routing?",
+    "The commune layer",
+    "What we don't know",
+    "A question to carry"
+  ]
+}

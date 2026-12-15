@@ -1,0 +1,50 @@
+// A small fake web for the tests: no network. Each route is a body (200), or { status, body, headers }.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+export const fixture = (p) => readFileSync(join(FIX, p), 'utf8');
+export const SECTIONS = ['What the research found', 'Content or routing?', 'The commune layer', "What we don't know", 'A question to carry'];
+
+const html = (body) => ({ body, headers: { 'content-type': 'text/html; charset=utf-8' } });
+const xml = (body) => ({ body, headers: { 'content-type': 'application/rss+xml' } });
+
+export function web(extra = {}) {
+  return {
+    'https://research.example/robots.txt': 'User-agent: *\nAllow: /\n',
+    'https://research.example/study': html(fixture('web/study.html')),
+    'https://journal.example/robots.txt': 'User-agent: *\nDisallow: /private/\n\nUser-agent: commons-wire\nDisallow: /closed-to-us/\n',
+    'https://journal.example/feed.xml': xml(fixture('web/feed.xml')),
+    'https://journal.example/articles/7': { status: 403, body: 'Forbidden' },
+    'https://journal.example/private/page': html('<p>private</p>'),
+    'https://brief.example/robots.txt': { status: 404, body: 'not here' },
+    'https://brief.example/brief': html(fixture('web/brief.html')),
+    'https://brief.example/feed.xml': xml(fixture('web/feed.xml')),
+    'https://closed.example/robots.txt': 'User-agent: *\nContent-Signal: search=yes, ai-input=no\nAllow: /\n',
+    'https://closed.example/page': html('<p>closed</p>'),
+    'https://down.example/robots.txt': { status: 503, body: 'busy' },
+    'https://down.example/page': html('<p>down</p>'),
+    'https://moved.example/robots.txt': '',
+    'https://moved.example/old': { status: 301, body: '', headers: { location: 'https://journal.example/closed-to-us/page' } },
+    'https://journal.example/closed-to-us/page': html('<p>closed to commons-wire</p>'),
+    'https://moved.example/fine': { status: 302, body: '', headers: { location: '/new' } },
+    'https://moved.example/new': html('<p>new home</p>'),
+    ...extra,
+  };
+}
+
+/** A fetch over `routes`; `calls` records every URL asked for. An unknown URL answers 404. */
+export function fakeFetch(routes = web()) {
+  const calls = [];
+  const f = async (url) => {
+    calls.push(String(url));
+    let r = routes[String(url)];
+    if (r === undefined) r = { status: 404, body: 'Not found' };
+    if (typeof r === 'string') r = { body: r };
+    if (r.throws) throw new Error(r.throws);
+    return new Response(r.body ?? '', { status: r.status ?? 200, headers: r.headers ?? { 'content-type': 'text/plain' } });
+  };
+  f.calls = calls;
+  return f;
+}

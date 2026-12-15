@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom Example</title>
+<entry><title type="html">First &lt;em&gt;entry&lt;/em&gt;</title><link rel="alternate" href="/a/1"/><link rel="self" href="/a/1.atom"/><updated>2026-12-10T09:00:00Z</updated><summary>One.</summary></entry>
+<entry><title>Second</title><link href="https://atom.example/a/2"/><published>2026-12-01T09:00:00Z</published><content type="html">&lt;p&gt;Two.&lt;/p&gt;</content></entry>
+</feed>

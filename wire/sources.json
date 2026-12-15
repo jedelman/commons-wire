@@ -1,0 +1,248 @@
+{
+  "about": "Commons Wire's sources. The weekly routine reads the feeds of sources whose status is reviewed or approved, and never reads a proposed one as a source until Jason approves it. It may propose up to 3 new sources a week (status proposed, with evidence); Jason approves or rejects each by editing its status here. A rejected source is never proposed again. read: page means the item's own page can be read and quoted; abstract means only the abstract (in the feed, or on an abstract page) can be. The reviewed list was checked on 2026-12-15 for an earlier design: each feed answers, robots.txt and Content-Signal allow it, it parses, and its items carry dates.",
+  "subjects": [
+    "commons governance",
+    "co-ops and limited equity",
+    "land trusts",
+    "housing finance and rents",
+    "public money",
+    "labor and ownership"
+  ],
+  "sources": [
+    {
+      "id": "ijc",
+      "name": "International Journal of the Commons",
+      "status": "reviewed",
+      "host": "thecommonsjournal.org",
+      "site": "https://thecommonsjournal.org/",
+      "feed": "https://account.thecommonsjournal.org/index.php/up-j-ijc/gateway/plugin/WebFeedGatewayPlugin/atom",
+      "read": "abstract",
+      "checked": "2026-12-15",
+      "notes": "Commons governance; open access, the best fit found. Its article pages redirect to thecommonsjournal.org, whose robots.txt disallows every agent but a list of named ones, so abstracts only: the feed carries each abstract in full and is the text_url."
+    },
+    {
+      "id": "apce",
+      "name": "Annals of Public and Cooperative Economics",
+      "status": "reviewed",
+      "host": "onlinelibrary.wiley.com",
+      "site": "https://onlinelibrary.wiley.com/journal/14678292",
+      "feed": "https://onlinelibrary.wiley.com/feed/14678292/most-recent",
+      "read": "abstract",
+      "checked": "2026-12-15",
+      "notes": "Cooperative and public economics; every item has a DOI. Article pages answer 403, so abstracts only. The feed's <description> holds only the journal's name; the abstract is in <dc:description> and <content:encoded>, which scripts/read.mjs reads."
+    },
+    {
+      "id": "arxiv-econ-gn",
+      "name": "arXiv General Economics",
+      "status": "reviewed",
+      "host": "arxiv.org",
+      "site": "https://arxiv.org/list/econ.GN/new",
+      "feed": "https://rss.arxiv.org/rss/econ.GN",
+      "read": "abstract",
+      "checked": "2026-12-15",
+      "notes": "Open preprints in general economics. The feed carries only its latest announcement (one day's listings); the week's earlier listings are at https://arxiv.org/list/econ.GN/recent, which --can allowed on 2026-12-15. An /abs page holds the abstract and no more (the paper is a PDF), so abstracts only, with the /abs page as the text_url. Most items are off the subjects."
+    },
+    {
+      "id": "feds-notes",
+      "name": "FEDS Notes",
+      "status": "reviewed",
+      "host": "federalreserve.gov",
+      "site": "https://www.federalreserve.gov/econres/notes/feds-notes/default.htm",
+      "feed": "https://www.federalreserve.gov/feeds/feds_notes.xml",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "The Federal Reserve Board's short research notes. Pages readable in full."
+    },
+    {
+      "id": "liberty-street",
+      "name": "Liberty Street Economics",
+      "status": "reviewed",
+      "host": "libertystreeteconomics.newyorkfed.org",
+      "site": "https://libertystreeteconomics.newyorkfed.org/",
+      "feed": "https://libertystreeteconomics.newyorkfed.org/feed/",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "The New York Fed's research posts on households, housing and risk. Pages readable in full. Its pages carry readers' comments: never quote or name a commenter."
+    },
+    {
+      "id": "terner",
+      "name": "Terner Center for Housing Innovation",
+      "status": "reviewed",
+      "host": "ternercenter.berkeley.edu",
+      "site": "https://ternercenter.berkeley.edu/",
+      "feed": "https://ternercenter.berkeley.edu/feed/",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "Housing supply, land use and affordability research (UC Berkeley). Pages readable. Its feed also carries events, and its links carry utm_ tracking parameters: use the address without them."
+    },
+    {
+      "id": "voxeu",
+      "name": "VoxEU (CEPR)",
+      "status": "reviewed",
+      "host": "cepr.org",
+      "site": "https://cepr.org/voxeu",
+      "feed": "https://cepr.org/rss/vox-content",
+      "read": "abstract",
+      "checked": "2026-12-15",
+      "notes": "Research-based economics columns. Its robots.txt carries \"Content-Signal: search=yes,ai-train=no,use=reference\", which the rule allows (it closes on ai-input=no). Column pages answer 403, so abstracts only, with the feed as the text_url. The feed also carries multimedia and event items."
+    },
+    {
+      "id": "phenomenal-world",
+      "name": "Phenomenal World",
+      "status": "reviewed",
+      "host": "phenomenalworld.org",
+      "site": "https://phenomenalworld.org/",
+      "feed": "https://phenomenalworld.org/feed/",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "Political-economy analysis. Pages readable in full."
+    },
+    {
+      "id": "roosevelt",
+      "name": "Roosevelt Institute",
+      "status": "reviewed",
+      "host": "rooseveltinstitute.org",
+      "site": "https://rooseveltinstitute.org/",
+      "feed": "https://rooseveltinstitute.org/feed/",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "Economic policy research. Pages readable in full. Its feed carries the weekly Roosevelt Rundown, a newsletter that points to the week's briefs: the item is the brief (under /publications/), not the Rundown."
+    },
+    {
+      "id": "iipp",
+      "name": "UCL Institute for Innovation and Public Purpose",
+      "status": "reviewed",
+      "host": "medium.com",
+      "site": "https://medium.com/iipp-blog",
+      "feed": "https://medium.com/feed/iipp-blog",
+      "read": "abstract",
+      "checked": "2026-12-15",
+      "notes": "Mission-oriented and public-value economics (UCL). Medium's pages answer 403, and its robots.txt disallows the feed's own links (their \"?source=\" parameter): the feed's text only, which carries the post, is the text_url. Give the item's url without the ?source= parameter."
+    },
+    {
+      "id": "grounded-solutions",
+      "name": "Grounded Solutions Network",
+      "status": "reviewed",
+      "host": "groundedsolutions.org",
+      "site": "https://groundedsolutions.org/",
+      "feed": "https://groundedsolutions.org/feed/",
+      "read": "page",
+      "checked": "2026-12-15",
+      "notes": "Practice research from the community land trust and shared-equity network: not academic, but the closest fit to the limited-equity subject. Pages readable. Many of its posts are pointers (\"Media Coverage\") to an article elsewhere: the item is that article, if it's research and can be read."
+    },
+    {
+      "id": "housing-policy-debate",
+      "name": "Housing Policy Debate",
+      "status": "rejected",
+      "host": "tandfonline.com",
+      "feed": "https://www.tandfonline.com/feed/rss/rhpd20",
+      "checked": "2026-12-15",
+      "notes": "The feed carries no abstract, only the volume and pages, and article pages answer 403, so there's nothing to read but titles."
+    },
+    {
+      "id": "jcom",
+      "name": "Journal of Co-operative Organization and Management",
+      "status": "rejected",
+      "host": "rss.sciencedirect.com",
+      "checked": "2026-12-15",
+      "notes": "Its feed is on rss.sciencedirect.com, whose robots.txt disallows every agent."
+    },
+    {
+      "id": "journal-of-housing-economics",
+      "name": "Journal of Housing Economics",
+      "status": "rejected",
+      "host": "rss.sciencedirect.com",
+      "checked": "2026-12-15",
+      "notes": "Its feed is on rss.sciencedirect.com, whose robots.txt disallows every agent."
+    },
+    {
+      "id": "nber",
+      "name": "NBER new working papers",
+      "status": "rejected",
+      "host": "nber.org",
+      "feed": "https://www.nber.org/rss/new.xml",
+      "checked": "2026-12-15",
+      "notes": "robots.txt didn't answer, which counts as closed."
+    },
+    {
+      "id": "lincoln-institute",
+      "name": "Lincoln Institute of Land Policy",
+      "status": "rejected",
+      "host": "lincolninst.edu",
+      "checked": "2026-12-15",
+      "notes": "/feed/ serves the home page, and no page offers a feed."
+    },
+    {
+      "id": "urban-institute",
+      "name": "Urban Institute",
+      "status": "rejected",
+      "host": "urban.org",
+      "checked": "2026-12-15",
+      "notes": "/rss.xml and /feed answer 404, and no page offers a feed."
+    },
+    {
+      "id": "jchs",
+      "name": "Harvard Joint Center for Housing Studies",
+      "status": "rejected",
+      "host": "jchs.harvard.edu",
+      "checked": "2026-12-15",
+      "notes": "/rss.xml answers 404, and no page offers a feed."
+    },
+    {
+      "id": "ilsr",
+      "name": "Institute for Local Self-Reliance",
+      "status": "rejected",
+      "host": "ilsr.org",
+      "checked": "2026-12-15",
+      "notes": "The feed answers with no items."
+    },
+    {
+      "id": "shelterforce",
+      "name": "Shelterforce",
+      "status": "rejected",
+      "host": "shelterforce.org",
+      "checked": "2026-12-15",
+      "notes": "Its feed address redirects to the home page."
+    },
+    {
+      "id": "epi",
+      "name": "Economic Policy Institute",
+      "status": "rejected",
+      "host": "epi.org",
+      "checked": "2026-12-15",
+      "notes": "Dropped with P2P Foundation and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+    },
+    {
+      "id": "p2p-foundation",
+      "name": "P2P Foundation",
+      "status": "rejected",
+      "host": "p2pfoundation.net",
+      "checked": "2026-12-15",
+      "notes": "Dropped with Economic Policy Institute and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+    },
+    {
+      "id": "cepr-net",
+      "name": "Center for Economic and Policy Research (cepr.net)",
+      "status": "rejected",
+      "host": "cepr.net",
+      "checked": "2026-12-15",
+      "notes": "Dropped with Economic Policy Institute and P2P Foundation for stale feeds (newest items 2020 to 2024) or a closed robots.txt. Not the same as cepr.org, which publishes VoxEU. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+    },
+    {
+      "id": "cltweb",
+      "name": "International Center for Community Land Trusts",
+      "status": "rejected",
+      "host": "cltweb.org",
+      "checked": "2026-12-15",
+      "notes": "Ten items over seven months, practice news rather than research. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+    },
+    {
+      "id": "openalex",
+      "name": "OpenAlex",
+      "status": "rejected",
+      "host": "api.openalex.org",
+      "checked": "2026-12-15",
+      "notes": "A search API (api.openalex.org/works), not a feed; the Wire reads feeds."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "subjects": ["land trusts", "public money"],
+  "sources": [
+    { "id": "journal", "name": "Journal Example", "status": "reviewed", "host": "journal.example", "site": "https://journal.example/", "feed": "https://journal.example/feed.xml", "read": "abstract", "checked": "2026-12-15", "notes": "A fixture." },
+    { "id": "newsite", "name": "New Site", "status": "proposed", "host": "newsite.example", "site": "https://newsite.example/", "feed": "https://newsite.example/feed/", "read": "page", "checked": "2026-12-15", "proposed": "2026-12-15", "notes": "A fixture proposal.",
+      "evidence": { "pointed_by": [{ "issue": "2026-W51", "item": "study", "title": "Rents in the sample", "url": "https://research.example/study" }], "sample": ["One", "Two", "Three"], "items": 10, "newest": "2026-12-14" } },
+    { "id": "waiting", "name": "Waiting Site", "status": "proposed", "host": "waiting.example", "site": "https://waiting.example/", "feed": "https://waiting.example/feed/", "read": "page", "checked": "2026-12-01", "proposed": "2026-12-01", "notes": "Proposed in an earlier week.",
+      "evidence": { "pointed_by": [{ "issue": "2026-W49", "item": "x", "title": "X", "url": "https://research.example/x" }], "sample": ["One", "Two", "Three"], "items": 5, "newest": "2026-11-30" } },
+    { "id": "gone", "name": "Gone Example", "status": "rejected", "host": "rejected.example", "checked": "2026-12-15", "notes": "Its robots.txt closes it." }
+  ]
+}

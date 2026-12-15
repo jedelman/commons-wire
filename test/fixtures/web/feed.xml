@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Journal Example</title>
+<link>https://journal.example/</link>
+<item><title>Land trusts in the region</title><link>https://journal.example/articles/7</link><pubDate>Mon, 14 Dec 2026 10:00:00 +0000</pubDate>
+<description>Journal Example, early view.</description>
+<dc:description><![CDATA[<p>Land trusts held 3,400 homes across the region.</p>]]></dc:description></item>
+<item><title>Escaped &amp; second</title><link>https://journal.example/articles/6</link><pubDate>Wed, 02 Dec 2026 10:00:00 +0000</pubDate><description>&lt;p&gt;Escaped &amp;amp; markup.&lt;/p&gt;</description></item>
+<item><title>Third</title><link>https://journal.example/articles/5</link><dc:date>2026-11-20</dc:date><description>Plain.</description></item>
+</channel></rss>
