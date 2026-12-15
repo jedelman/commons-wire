@@ -147,7 +147,7 @@ SHARED_HEADER = """  <header>
     <div class="header-inner">
       <a href="../index.html" class="site-name">Commons Wire</a>
       <nav class="header-links">
-        <a href="https://jedelman.github.io/power-explained" class="header-link">Power Explained</a>
+        <a href="https://power-explained.jason-edelman.org/" class="header-link">Power Explained</a>
         <a href="https://github.com/jedelman/commons-wire" class="header-link">Source</a>
       </nav>
     </div>
@@ -234,7 +234,7 @@ def render_post_html(post, prev_post=None, next_post=None):
     </span>
     <span class="footer-note">
       Built with <a href="https://github.com/jedelman/commons-wire" class="footer-link">commons-wire</a>
-      — <a href="https://jedelman.github.io/power-explained" class="footer-link">Power Explained</a>
+      — <a href="https://power-explained.jason-edelman.org/" class="footer-link">Power Explained</a>
     </span>
   </footer>
 
@@ -302,6 +302,7 @@ def render_index(posts):
     .hero-label {{ font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }}
     .hero-label::before {{ content: ''; display: block; width: 2rem; height: 1px; background: var(--red); flex-shrink: 0; }}
     .hero h1 {{ font-family: var(--display); font-size: clamp(2.5rem,8vw,4rem); font-weight: 700; line-height: 1.0; margin-bottom: 1rem; }}
+    .hero-note {{ font-size: 0.95rem; line-height: 1.55; max-width: 500px; margin-top: 1.25rem; }}
     .hero-dek {{ font-family: var(--display); font-size: clamp(1.05rem,2.5vw,1.3rem); font-style: italic; color: rgba(26,23,20,0.7); line-height: 1.55; max-width: 500px; }}
     .posts-header {{ padding: 1.5rem 0 0.75rem; display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--rule); }}
     .posts-count {{ font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(26,23,20,0.4); }}
@@ -329,7 +330,7 @@ def render_index(posts):
     <div class="header-inner">
       <a href="index.html" class="site-name">Commons Wire</a>
       <nav class="header-links">
-        <a href="https://jedelman.github.io/power-explained" class="header-link">Power Explained</a>
+        <a href="https://power-explained.jason-edelman.org/" class="header-link">Power Explained</a>
         <a href="https://github.com/jedelman/commons-wire" class="header-link">Source</a>
       </nav>
     </div>
@@ -340,6 +341,7 @@ def render_index(posts):
       <div class="hero-label">Daily dispatches</div>
       <h1>Commons<br/>Wire</h1>
       <p class="hero-dek">Current events read against a framework. Power, capture, and the commons — in the news today.</p>
+      <p class="hero-note">Commons Wire is moving into <a href="https://autonomist.jason-edelman.org/">autonomist</a>, as a publication on the academic and economic side. The daily run here is off; these dispatches stay up.</p>
     </div>
     <div class="posts-header">
       <span class="posts-count">{count_str}</span>
@@ -352,7 +354,7 @@ def render_index(posts):
   <footer class="page-wrap">
     <span class="footer-note">
       Built with <a href="https://github.com/jedelman/commons-wire" class="footer-link">commons-wire</a>
-      — open source, forkable. Framework: <a href="https://jedelman.github.io/power-explained" class="footer-link">Power Explained</a>.
+      — open source, forkable. Framework: <a href="https://power-explained.jason-edelman.org/" class="footer-link">Power Explained</a>.
     </span>
     <span class="footer-note">Public domain. Share freely.</span>
   </footer>
