@@ -192,7 +192,9 @@ against the cited work's own words.
 23b. **Check each against the cited work.**
      - **Find it**: in the item's reference list (`read.mjs --refs <the item's DOI or arXiv page>`), in a link in
        the item, or with `read.mjs --work <title words, authors, year>`, which is a search: confirm the title and
-       authors. Consensus's `search`, if this session has it, may help find it; it is a lead, never the check.
+       authors. Consensus's `search`, if this session has it, may help find it; it is a lead, never the check. A
+       finder that comes up empty is not evidence the work doesn't exist: indexes lag and miss reports. Before
+       recording `not-found`, try the item's references, `read.mjs --work` with the year, and the publisher's site.
      - **Read it**: `read.mjs --work <its DOI>` prints the abstract OpenAlex holds and the `text_url` to check it at.
        Or read the work's own page with `--text`, where `--can` allows it.
      - **Compare**: does the work say what the item, and the issue, say it says, for the same thing, in the same
