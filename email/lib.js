@@ -1,26 +1,30 @@
 // Shared by the email Worker's modules. No dependencies.
 //
 // Ported from autonomist (jedelman/autonomist, branch ccr-34af52aa-x6evh7), where each was tested: setting and
-// visitorId/visitorHash (worker/limits.js), normalizeEmail and sha256hex (worker/invites.js), and inboxOf, count and
-// the HMAC under IP_SALT (worker/newsletter.js).
+// visitorId/visitorHash (worker/limits.js), normalizeEmail and sha256hex (worker/invites.js), and inboxOf and the HMAC
+// under IP_SALT (worker/newsletter.js).
 
 /** Commons Wire on GitHub Pages: where the published issues and their manifest are. */
 export const SITE = 'https://jedelman.github.io/commons-wire/'
 /** This Worker's own address (Jason's proposed host); PUBLIC_ORIGIN overrides it. */
 export const ORIGIN = 'https://commons-wire.jason-edelman.org'
 
-/** Every response's headers: a strict Content-Security-Policy (no inline script, style or handler) and the rest. */
+/**
+ * Every response's headers: a strict Content-Security-Policy (no inline script, style or handler), HTTPS only from the
+ * first visit on (HSTS), and the rest.
+ */
 export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-export const SECURITY = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()' }
+export const SECURITY = { 'Content-Security-Policy': CSP, 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()' }
 
 export const originOf = (env) => String(env.PUBLIC_ORIGIN || ORIGIN).replace(/\/$/, '')
 export const siteOf = (env) => String(env.SITE_URL || SITE).replace(/\/?$/, '/')
 
 /**
- * Whether the list is open: Resend's key (a secret), the segment subscribers are added to, the sender, and the KV
- * namespace. Without every one, the sign-up refuses and nothing is sent (fails closed). Signing up also needs IP_SALT.
+ * Whether the list is open: Resend's key (a secret), the segment subscribers are added to, the sender, and the ledger
+ * (the Durable Object binding, ledger.js). Without every one, the sign-up refuses and nothing is sent (fails closed).
+ * Signing up also needs IP_SALT.
  */
-export const ready = (env) => Boolean(env?.KV && env.RESEND_API_KEY && env.RESEND_SEGMENT_ID && env.NEWSLETTER_FROM)
+export const ready = (env) => Boolean(env?.LEDGER && env.RESEND_API_KEY && env.RESEND_SEGMENT_ID && env.NEWSLETTER_FROM)
 export const signupOpen = (env) => ready(env) && Boolean(env.IP_SALT)
 
 export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
@@ -58,7 +62,7 @@ export function visitorId(ip) {
 /** A visitor's id hashed under a salt, so the limits never store a network address. */
 export const visitorHash = (salt, ip) => hmacHex(salt, visitorId(ip))
 
-/** An inbox's mark, keyed with IP_SALT, so no one reading KV can test a guessed address against it. */
+/** An inbox's mark, keyed with IP_SALT, so no one reading the ledger can test a guessed address against it. */
 export const inboxMark = (env, inbox) => hmacHex(env.IP_SALT, `inbox:${inbox}`)
 
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()"',;:]+\.[A-Za-z0-9-]{2,}$/
@@ -77,31 +81,35 @@ export function inboxOf(email) {
   return domain === 'gmail.com' || domain === 'googlemail.com' ? `${l.replace(/\./g, '')}@gmail.com` : `${l}@${domain}`
 }
 
-// Workers KV takes one write a second per key, and a second write throws. So nothing in this Worker writes a key twice
-// in a request or a run: counters are one key per event, counted by listing, and each step of a send has its own key.
-export async function count(kv, prefix, max = 1000) {
-  let n = 0, cursor
-  do {
-    const page = await kv.list({ prefix, cursor })
-    n += page.keys.length
-    cursor = page.list_complete || n >= max ? undefined : page.cursor
-  } while (cursor)
-  return n
+// ── A pending address, sealed ─────────────────────────────────────────────────────────────────────────────────────
+// While a confirmation is pending, the ledger holds its address encrypted (AES-GCM) under a key derived (HKDF) from the
+// confirmation's token. The token is only in the email's link, and the ledger keeps only its SHA-256, so what the ledger
+// holds can't be read without the link.
+
+const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+
+async function tokenKey(token) {
+  const ikm = await crypto.subtle.importKey('raw', enc.encode(token), 'HKDF', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('commons-wire'), info: enc.encode('commons-wire pending address') }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
 
-/** Every key under a prefix (for the few, small lists this Worker keeps). */
-export async function keysOf(kv, prefix, max = 1000) {
-  const names = []
-  let cursor
-  do {
-    const page = await kv.list({ prefix, cursor })
-    names.push(...page.keys.map((k) => k.name))
-    cursor = page.list_complete || names.length >= max ? undefined : page.cursor
-  } while (cursor)
-  return names
+/** An address sealed under a token: { iv, data }, both base64. */
+export async function seal(token, email) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await tokenKey(token), enc.encode(email))
+  return { iv: b64(iv), data: b64(data) }
 }
 
-export const nonce = () => crypto.randomUUID().slice(0, 8)
+/** The address a token opens, or null (the wrong token, or a damaged record). */
+export async function unseal(token, sealed) {
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv) }, await tokenKey(token), unb64(sealed.data))
+    return new TextDecoder().decode(plain)
+  } catch {
+    return null
+  }
+}
 
 /** Anything that looks like an email address, taken out of a line before it's logged. */
 export const scrub = (s) => String(s ?? '').replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+/g, '[address]')

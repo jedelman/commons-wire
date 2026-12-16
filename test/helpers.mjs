@@ -49,31 +49,56 @@ export function fakeFetch(routes = web()) {
   return f;
 }
 
-// ── Workers KV, in memory (autonomist's test/helpers.mjs, memoryKV and strictKV) ──────────────────────────────────
+// ── The ledger's Durable Object, in memory ────────────────────────────────────────────────────────────────────────
 
-/** A tiny in-memory stand-in for Workers KV. */
-export function memoryKV() {
-  const m = new Map();
+/**
+ * ctx.storage.kv as a SQLite-backed Durable Object has it: synchronous get, put, delete, and list in key order. Values
+ * are copied in and out, as storage does.
+ */
+export function syncStorage(m = new Map()) {
+  const copy = (v) => (v === undefined ? undefined : structuredClone(v));
   return {
     m,
-    async get(k, type) { const e = m.get(k); if (!e) return null; return type === 'json' ? JSON.parse(e.v) : e.v; },
-    async put(k, v, opts = {}) { m.set(k, { v: String(v), metadata: opts.metadata, ttl: opts.expirationTtl }); },
-    async delete(k) { m.delete(k); },
-    async list({ prefix = '' } = {}) { return { keys: [...m].filter(([k]) => k.startsWith(prefix)).map(([name, e]) => ({ name, metadata: e.metadata })), list_complete: true }; },
+    get: (k) => copy(m.get(k)),
+    put: (k, v) => { m.set(k, copy(v)); },
+    delete: (k) => m.delete(k),
+    list: ({ prefix = '' } = {}) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => [k, copy(v)])),
   };
 }
 
 /**
- * KV that holds to Workers KV's limit of one write a second per key: a second write (or delete) to a key throws, as
- * Cloudflare's does ("KV PUT failed: 429"). Time moves only when `clock.t` does (a test's sleep advances it), so any
- * key written twice in one request or run fails the test.
+ * A stand-in for the LEDGER binding: idFromName, get, and a stub whose methods are LedgerState's, called as RPC is. Each
+ * call is asynchronous (it takes `latency` ms, both ways, so calls from requests in parallel interleave), its arguments
+ * and result are copied, and the method itself runs whole: what a Durable Object promises for a method that doesn't
+ * await. `names` records each idFromName.
+ *
+ * `racy: true` is the control: each call reads the storage, waits, and only then decides and writes, as a store
+ * without a single writer (Workers KV) does. The tests in parallel must fail against it.
  */
-export function strictKV(clock = { t: 0 }) {
-  const kv = memoryKV();
-  const last = new Map();
-  const guard = (k) => {
-    if (last.has(k) && clock.t - last.get(k) < 1000) throw new Error(`KV PUT failed: 429 Too Many Requests (${k})`);
-    last.set(k, clock.t);
+export function fakeLedger(LedgerState, LEDGER_METHODS, { latency = 1, racy = false } = {}) {
+  const storage = syncStorage();
+  const state = new LedgerState(storage);
+  const wait = () => new Promise((ok) => setTimeout(ok, latency));
+  const run = async (name, args) => {
+    if (!racy) return state[name](...args);
+    const view = syncStorage(new Map([...storage.m].map(([k, v]) => [k, structuredClone(v)])));
+    const writes = [];
+    const put = view.put, del = view.delete;
+    view.put = (k, v) => { writes.push([k, structuredClone(v)]); put(k, v); };
+    view.delete = (k) => { writes.push([k, undefined]); return del(k); };
+    await wait();
+    const out = new LedgerState(view)[name](...args);
+    for (const [k, v] of writes) (v === undefined ? storage.m.delete(k) : storage.m.set(k, v));
+    return out;
   };
-  return { ...kv, m: kv.m, clock, async put(k, v, o) { guard(k); return kv.put(k, v, o); }, async delete(k) { guard(k); return kv.delete(k); } };
+  const stub = Object.fromEntries(LEDGER_METHODS.map((name) => [name, async (...args) => {
+    await wait();
+    const out = await run(name, structuredClone(args));
+    await wait();
+    return out === undefined ? undefined : structuredClone(out);
+  }]));
+  const names = [];
+  return { idFromName: (n) => { names.push(n); return `id:${n}`; }, get: (id) => { assert(id === 'id:ledger'); return stub; }, names, storage, state, stub };
 }
+
+function assert(ok) { if (!ok) throw new Error('the ledger is one instance, named "ledger"'); }

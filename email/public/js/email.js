@@ -44,7 +44,12 @@ if (box) {
       e.target.disabled = true
       try {
         const { res, data } = await post('/api/confirm', { token })
-        if (!res.ok) { e.target.disabled = false; return say(status, data.error || "That didn't work.", true) }
+        if (!res.ok) {
+          // a link that's used up or refused for good (400, 409) can't be pressed again; anything else can be tried again
+          if (res.status === 400 || res.status === 409) box.hidden = true
+          else e.target.disabled = false
+          return say(status, data.error || "That didn't work.", true)
+        }
         box.hidden = true
         say(status, data.note || "You're subscribed.")
       } catch { e.target.disabled = false; say(status, "Couldn't reach the server. Try again.", true) }

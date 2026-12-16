@@ -2,7 +2,8 @@
 # through Resend. Its own small Worker (Jason, 2026-12-15: "yep, small worker"). See README.md, "The email".
 # Deploy from this directory: `npx wrangler deploy` (or Workers Builds on this repository, root directory email/).
 name = "commons-wire-email"
-main = "worker.js"
+main = "main.js"
+# RPC to the Durable Object's methods needs a compatibility date of 2024-04-03 or later.
 compatibility_date = "2026-12-01"
 # Keep variables set in the dashboard that this file doesn't list, so a deploy never wipes one entered there as plain
 # text. (Secrets are always kept.)
@@ -27,8 +28,10 @@ run_worker_first = true
 not_found_handling = "404-page"
 
 [vars]
-# Where the confirmation links point: this Worker's own address.
+# Where the confirmation links point: this Worker's own address, and the only host that signs anyone up.
 PUBLIC_ORIGIN = "https://commons-wire.jason-edelman.org"
+# The published site the hourly run reads issues/index.json from. No redirect is followed: if Pages moves, change this.
+SITE_URL = "https://jedelman.github.io/commons-wire/"
 # Off until both are set, and the secrets below: the Resend segment subscribers are added to, and the sender, on a
 # domain verified in Resend (e.g. "Commons Wire <wire@your-verified-domain>").
 RESEND_SEGMENT_ID = ""
@@ -39,12 +42,17 @@ NEWSLETTER_CONFIRMS_DAILY = "100"
 # An issue dated more than this many days ago isn't sent (the list switched on late, or sending was off).
 NEWSLETTER_MAX_AGE_DAYS = "14"
 
-# Pending confirmations, the sign-up limits and the record of what was sent. Jason creates the namespace
-# (`npx wrangler kv namespace create commons-wire-email`) and puts its id here. Without it the sign-up refuses and
-# nothing is sent (fails closed).
-[[kv_namespaces]]
-binding = "KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+# The ledger: one SQLite-backed Durable Object (class Ledger in main.js, logic in ledger.js) that holds what must be
+# decided once: each week's send (the claim, the tries, what left), the day's sign-up counts, and pending confirmations
+# (each address encrypted under its link's token, for two days). Created by the first deploy, from the migration below;
+# there is nothing to set up. Without the binding the sign-up refuses and nothing is sent (fails closed).
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger"]
 
 # Secrets (never in this file):
 #   npx wrangler secret put RESEND_API_KEY

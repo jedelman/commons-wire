@@ -1,20 +1,24 @@
 // Commons Wire's email list, as one small Worker (Jason, 2026-12-15: "let's stick to just an email newsletter"; on
-// where it lives: "yep, small worker").
+// where it lives: "yep, small worker"). main.js is the entry: it exports these handlers and the Ledger class.
 //
 // - The pages (email/public/): the sign-up page at / and the confirm page at /confirm/, served through this Worker so
-//   every response carries a strict Content-Security-Policy: no inline script, no style attribute, no handler.
+//   every response carries a strict Content-Security-Policy (no inline script, no style attribute, no handler) and HSTS.
 // - The API: GET /api/status (is the list open?), POST /api/subscribe and POST /api/confirm (signup.js). POSTs only
-//   from this site.
-// - The cron, hourly: send the newest published issue, once (send.js).
+//   from this site, on its own host, with a small body.
+// - The cron, hourly: tidy the ledger (expired confirmations, old counters) and send the newest published issue, once
+//   (send.js).
 //
-// Off unless the KV binding, RESEND_API_KEY (a secret), RESEND_SEGMENT_ID and NEWSLETTER_FROM are all set, and for
-// sign-ups IP_SALT (a secret): until then the sign-up refuses and nothing is sent. Ported from autonomist
-// (jedelman/autonomist, branch ccr-34af52aa-x6evh7, worker/index.js), where this routing was tested.
+// Off unless the LEDGER binding (the Durable Object), RESEND_API_KEY (a secret), RESEND_SEGMENT_ID and NEWSLETTER_FROM
+// are all set, and for sign-ups IP_SALT (a secret): until then the sign-up refuses and nothing is sent. Ported from
+// autonomist (jedelman/autonomist, branch ccr-34af52aa-x6evh7, worker/index.js), where this routing was tested.
 import { subscribe, confirm, NOT_OPEN } from './signup.js'
 import { sendLatest } from './send.js'
 import { signupOpen, visitorHash, originOf, log, SECURITY } from './lib.js'
+import { ledgerOf } from './ledger.js'
 
-// The main module exports only its handlers: the Workers runtime reads every named export as an entrypoint.
+// The largest request body the API reads: a form with an address, or a token.
+const MAX_BODY = 2000
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY } })
 
 function withSecurity(res) {
@@ -23,26 +27,51 @@ function withSecurity(res) {
   return r
 }
 
-// POSTs must come from this site
-function sameOrigin(req, env) {
+// POSTs must come from this site (the Origin header) and be made to it (the request's own host): a copy of the Worker
+// on another host, such as its workers.dev address, signs no one up.
+function sameSite(req, env) {
   const origin = req.headers.get('Origin')
-  if (!origin) return false
-  return origin === new URL(req.url).origin || origin === originOf(env)
+  if (!origin || (origin !== new URL(req.url).origin && origin !== originOf(env))) return false
+  return onHost(req, env)
 }
+const onHost = (req, env) => new URL(req.url).host === new URL(originOf(env)).host
 
-async function readJson(req, max = 2000) {
-  const text = await req.text()
-  if (text.length > max) throw new Error('too large')
-  return JSON.parse(text)
+class TooLarge extends Error {}
+
+/** The body as JSON, read no further than `max` bytes: a longer one (declared or not) is refused. */
+async function readJson(req, max = MAX_BODY) {
+  const declared = req.headers.get('Content-Length')
+  if (declared !== null && !(Number(declared) <= max)) throw new TooLarge()
+  if (!req.body) return JSON.parse('')
+  const reader = req.body.getReader()
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      throw new TooLarge()
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const c of chunks) { bytes.set(c, at); at += c.byteLength }
+  return JSON.parse(new TextDecoder().decode(bytes))
 }
 
 async function api(req, env, path) {
-  if (req.method === 'GET' && path === '/api/status') return json({ open: signupOpen(env) })
+  if (req.method === 'GET' && path === '/api/status') return json({ open: signupOpen(env) && onHost(req, env) })
   if (req.method !== 'POST' || (path !== '/api/subscribe' && path !== '/api/confirm')) return json({ error: 'Not found.' }, 404)
-  if (!sameOrigin(req, env)) return json({ error: 'Not from this site.' }, 403)
+  if (!sameSite(req, env)) return json({ error: 'Not from this site.' }, 403)
   if (!signupOpen(env)) return json(NOT_OPEN.body, NOT_OPEN.status)
   let body
-  try { body = await readJson(req) } catch { return json({ error: 'Send the form as JSON.' }, 400) }
+  try { body = await readJson(req) } catch (e) {
+    if (e instanceof TooLarge) return json({ error: 'That request is too large.' }, 413)
+    return json({ error: 'Send the form as JSON.' }, 400)
+  }
   const out = path === '/api/subscribe'
     ? await subscribe({ env, body, visitor: await visitorHash(env.IP_SALT, req.headers.get('CF-Connecting-IP')) })
     : await confirm({ env, body })
@@ -51,16 +80,30 @@ async function api(req, env, path) {
 
 export default {
   async fetch(req, env) {
-    const path = new URL(req.url).pathname
-    if (path.startsWith('/api/')) return api(req, env, path)
-    if (!env.ASSETS) return withSecurity(new Response('Not found.', { status: 404 }))
-    return withSecurity(await env.ASSETS.fetch(req))
+    try {
+      const path = new URL(req.url).pathname
+      if (path.startsWith('/api/')) return await api(req, env, path)
+      if (!env.ASSETS) return withSecurity(new Response('Not found.', { status: 404 }))
+      return withSecurity(await env.ASSETS.fetch(req))
+    } catch (e) {
+      log({ step: 'fetch', ok: false, error: String(e?.message || e) })
+      return json({ error: 'Something went wrong. Try again later.' }, 500)
+    }
   },
 
   async scheduled(event, env, ctx) {
-    const run = sendLatest({ env, now: new Date(event.scheduledTime || Date.now()) })
-      .then((r) => log({ step: 'send', ...r }))
-      .catch((e) => log({ step: 'send', ok: false, error: String(e?.message || e) }))
+    const now = event.scheduledTime || Date.now()
+    const run = (async () => {
+      // tidy the ledger every hour, whether or not the list is open
+      if (env.LEDGER) {
+        await ledgerOf(env).cleanup(now)
+          .then((r) => { if (r.pending || r.counts) log({ step: 'cleanup', ...r }) })
+          .catch((e) => log({ step: 'cleanup', ok: false, error: String(e?.message || e) }))
+      }
+      await sendLatest({ env, now: new Date(now) })
+        .then((r) => log({ step: 'send', ...r }))
+        .catch((e) => log({ step: 'send', ok: false, error: String(e?.message || e) }))
+    })()
     ctx.waitUntil(run)
     await run
   },

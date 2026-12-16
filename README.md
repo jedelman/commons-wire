@@ -88,34 +88,54 @@ sent once through [Resend](https://resend.com). It ports autonomist's newsletter
   address, and one confirmation email goes to it with a link to `/confirm/#t=<token>`. Only pressing Confirm on that
   page adds the address to the Resend segment. The token rides in the link's #fragment, which never reaches a server,
   so a mail scanner that fetches the link confirms nothing.
+- **The ledger.** What must be decided once is kept in one place: a SQLite-backed Durable Object (`email/ledger.js`,
+  class `Ledger` in `email/main.js`, one instance). It holds each week's send (who has the claim, how many tries, what
+  left), the day's sign-up counts, and pending confirmations. Each check and the write it decides are one step in it,
+  with nothing in between, so requests or runs in parallel can't both pass a check. (Workers KV, used before, couldn't
+  do that: two runs could each read "not sent" and each send.)
 - **Bounds.** A honeypot field; confirmation emails per UTC day for the whole site (`NEWSLETTER_CONFIRMS_DAILY`, 100),
   checked first; sign-ups per visitor per day (`NEWSLETTER_PER_VISITOR_DAILY`, 5, by an HMAC of the network address);
   and one confirmation per inbox per day (`+tags` and Gmail's dots don't make a new inbox), marked before sending with
-  an HMAC under `IP_SALT`. The answer is the same whether or not an address was seen before; only a failed send says
-  otherwise.
-- **Addresses are private.** Resend holds them. KV holds an address only while its confirmation is pending, under a
-  hash of the token, for two days. No address goes in a log, a record or a page.
-- **Each issue is sent once.** Every hour the Worker reads `issues/index.json` from the live site. The newest issue there
-  goes as a Resend broadcast: a draft is created and its id kept, its status is read, and it's sent only while it's still
-  a draft, so a run cut short never sends it twice. Each step has its own KV key, written once (`try:<week>:<hour>`,
-  `draft:<week>`, `sent:<week>`); there are four tries at most; an older issue is never sent after a newer one; and an
-  issue dated more than `NEWSLETTER_MAX_AGE_DAYS` (14) ago isn't sent. The email is the issue's own
-  `issues/<week>.email.html` and `.txt`, with a notice and Resend's unsubscribe link at the end. **So once the list is
-  open, merging an issue's pull request sends it**, within the hour after Pages publishes it.
-- **It fails closed.** Until the KV namespace, `RESEND_API_KEY`, `RESEND_SEGMENT_ID` and `NEWSLETTER_FROM` are all set
-  (and `IP_SALT`, for sign-ups), the sign-up page says the list isn't open, and nothing is sent. It ships with them
-  empty.
-- **The pages** carry a strict Content-Security-Policy: no inline script, style or handler; the script and stylesheet
-  are files, and the only outside sources are the site's Google Fonts.
+  an HMAC under `IP_SALT` and kept even if the send fails. The confirmation is sent with Resend's idempotency key
+  `confirm/<inbox's HMAC>/<day>`, so Resend too sends an inbox one a day. The answer is the same whether or not an
+  address was seen before; only a failed send says otherwise. Sign-up and confirm answer only on the Worker's own host
+  (`PUBLIC_ORIGIN`), to POSTs from it, with a small body.
+- **Addresses are private.** Resend holds them. The ledger holds an address only while its confirmation is pending, for
+  two days, encrypted (AES-GCM) under a key derived from the link's token, and kept under a hash of the token. No
+  address goes in a log, a record or a page.
+- **Each issue is sent once.** Every hour the Worker reads `issues/index.json` from the live site (no redirects
+  followed). The newest issue there is the one that may go; if its entry is malformed, nothing goes (an older issue
+  never goes in its place), and the run says so in the error log. A run first takes the week's claim in the ledger;
+  another run while it's held (up to 15 minutes, a cron run's longest) does nothing. Then Resend is checked as a second
+  record: a broadcast named for the week that has left (queued, scheduled or sent) is recorded and nothing more is done;
+  one that's canceled, or in a state Resend's docs don't name, is recorded, not sent again, and reported in the error
+  log for a person to look at; a draft left by a run cut short is deleted. A fresh draft is built from the page as it
+  is now, its status is read again, and it's sent only while it still reads "draft". There are four tries at most; an
+  older issue is never sent after a newer one; and an issue dated more than `NEWSLETTER_MAX_AGE_DAYS` (14) ago isn't
+  sent. The email is the issue's own `issues/<week>.email.html` and `.txt`, with a notice and Resend's unsubscribe link
+  at the end. **So once the list is open, merging an issue's pull request sends it**, within the hour after Pages
+  publishes it.
+- **It fails closed.** Until the ledger's binding, `RESEND_API_KEY`, `RESEND_SEGMENT_ID` and `NEWSLETTER_FROM` are all
+  set (and `IP_SALT`, for sign-ups), the sign-up page says the list isn't open, and nothing is sent. It ships with the
+  vars empty.
+- **The pages** carry a strict Content-Security-Policy (no inline script, style or handler; the script and stylesheet
+  are files, and the only outside sources are the site's Google Fonts) and HSTS.
 
 ### Unsubscribing is account-wide
 
-Resend keeps one `unsubscribed` flag for each contact across the whole account, not one per list. Every email carries
-Resend's one-click unsubscribe link, which sets it. So if the Resend account that sends Commons Wire also sends another
-list (autonomist's daily digest is sent through Resend too), one click in either email stops both; the sign-up page and
-every email say so. Confirming never undoes an unsubscribe silently: an address that unsubscribed is first taken out of
-every other segment it's in, and that's read back; only then is the flag cleared and the address added to Commons
-Wire's segment. If that can't be done or confirmed, nothing changes, and the person is asked to try again later.
+One Resend account keeps one unsubscribe for each address, shared by every list the account sends. Every email carries
+Resend's one-click unsubscribe link, and it sets that one flag. So if the account that sends Commons Wire also sends
+another list (autonomist's daily digest is sent through Resend too, and may share the account), unsubscribing from
+either stops both. The sign-up page and every email say so.
+
+This Worker never touches that flag, and never takes anyone out of another list. An address that unsubscribed can't be
+signed up again from the confirm page: confirming adds nothing, and the page says "This address has unsubscribed from
+these emails before, so it can't be signed up again from this page."
+
+The way out is a separate Resend account for Commons Wire, or Resend's Topics
+(https://resend.com/docs/dashboard/topics/introduction). With Topics, each list gets its own opt-out: Resend's
+unsubscribe page lets a person leave one Topic and keep the others, and a broadcast sent to a Topic goes only to the
+contacts still in it. The account-wide flag still stops everything for whoever sets it. Topics aren't built here.
 
 ### Setting it up
 
@@ -123,23 +143,36 @@ What Jason sets, in this order:
 
 1. **A sending domain**, verified in Resend (Domains), for the From address, e.g. a subdomain of jason-edelman.org kept
    for sending.
-2. **A segment** in Resend for Commons Wire's subscribers. Its id goes in `RESEND_SEGMENT_ID`.
-3. **The KV namespace.** From `email/`: `npx wrangler kv namespace create commons-wire-email`, and put the id it prints
-   in `email/wrangler.toml`, in place of `REPLACE_WITH_KV_NAMESPACE_ID`.
+2. **Click tracking off** for that domain: in Resend, Domains → the domain → the Configuration tab, under "Enable
+   tracking metrics". It's off by default; leave it off, or turn it off if it was turned on. Click tracking rewrites
+   every link in an email to pass through a tracking address, and the confirmation link carries its token.
+3. **A segment** in Resend for Commons Wire's subscribers. Its id goes in `RESEND_SEGMENT_ID`.
 4. **The secrets.** From `email/`: `npx wrangler secret put RESEND_API_KEY`, and `npx wrangler secret put IP_SALT` (any
    long random string).
 5. **The vars**, in `email/wrangler.toml` under `[vars]`: `RESEND_SEGMENT_ID`, and `NEWSLETTER_FROM`, an address on the
    verified domain, e.g. `Commons Wire <wire@…>`. (A var listed in the file overrides the dashboard's on every deploy.)
 6. **The host.** Uncomment the route for commons-wire.jason-edelman.org in `email/wrangler.toml`. It needs the
    jason-edelman.org zone in the same Cloudflare account; Cloudflare creates the DNS record. `PUBLIC_ORIGIN`, where the
-   confirmation links point, is already that address.
+   confirmation links point and the only host that signs anyone up, is already that address.
 7. **Deploy**: connect Workers Builds to this repository with root directory `email/` (its deploy command,
-   `npx wrangler deploy`, as it is), or run `npx wrangler deploy` from `email/`.
+   `npx wrangler deploy`, as it is), or run `npx wrangler deploy` from `email/`. The first deploy creates the ledger
+   (the Durable Object, from the migration `v1` in `wrangler.toml`); there's nothing to create by hand.
 
-The next hourly run after the vars are set sends the newest issue, if it's under 14 days old and hasn't gone. To start
-with the next issue instead, mark the newest as done first: `npx wrangler kv key put "sent:<week>" skipped --binding KV
---remote`, from `email/`. To check the Worker builds without deploying: `npx wrangler deploy --dry-run --outdir
-<a scratch directory>`, from `email/`.
+The first hourly run after the list opens sends the newest issue, if it's dated within `NEWSLETTER_MAX_AGE_DAYS` (14)
+and hasn't gone. To start with the next issue instead, open the list with `NEWSLETTER_MAX_AGE_DAYS = "1"` (the newest
+issue is then too old to send, unless it's dated today), and set it back to `"14"` before the next issue. The
+manifest is read from `https://jedelman.github.io/commons-wire/`, and a redirect stops the send: if Pages ever moves
+to another address, set `SITE_URL` to the new one. To check the Worker builds without deploying:
+`npx wrangler deploy --dry-run --outdir <a scratch directory>`, from `email/`.
+
+### Limits
+
+- Someone who rotates networks can spend the site's daily cap of confirmation emails; no one can send one inbox more
+  than one a day.
+- A sign-up for an address that was asked for today answers a little sooner than one that sends an email (no call to
+  Resend is made). The words are the same; the timing isn't. It's left as it is.
+- One Durable Object handles every sign-up and every send. That's far more than this list needs (Cloudflare's
+  guidance is about a thousand requests a second for one object), and it keeps every decision in one place.
 
 ## The daily archive
 
