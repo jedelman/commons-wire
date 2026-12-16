@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 # verify.mjs fetch cache
 .cache/
+.wrangler/

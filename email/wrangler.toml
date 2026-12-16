@@ -1,0 +1,58 @@
+# Commons Wire's email list: the sign-up and confirm pages, double opt-in, and each new weekly issue sent once
+# through Resend. Its own small Worker (Jason, 2026-12-15: "yep, small worker"). See README.md, "The email".
+# Deploy from this directory: `npx wrangler deploy` (or Workers Builds on this repository, root directory email/).
+name = "commons-wire-email"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Keep variables set in the dashboard that this file doesn't list, so a deploy never wipes one entered there as plain
+# text. (Secrets are always kept.)
+keep_vars = true
+
+# The proposed host. Uncomment once Jason has decided on it: custom_domain makes Cloudflare create the DNS record and
+# certificate, and needs the jason-edelman.org zone in the same Cloudflare account. Until then the Worker answers on
+# its workers.dev address only, and the confirmation links (PUBLIC_ORIGIN, below) point at a host that isn't served.
+# routes = [
+#   { pattern = "commons-wire.jason-edelman.org", custom_domain = true },
+# ]
+
+# Hourly, at :17: send the newest published issue if it hasn't been sent (send.js).
+[triggers]
+crons = ["17 * * * *"]
+
+# The pages are served through the Worker, so every response gets the same security headers.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[vars]
+# Where the confirmation links point: this Worker's own address.
+PUBLIC_ORIGIN = "https://commons-wire.jason-edelman.org"
+# Off until both are set, and the secrets below: the Resend segment subscribers are added to, and the sender, on a
+# domain verified in Resend (e.g. "Commons Wire <wire@your-verified-domain>").
+RESEND_SEGMENT_ID = ""
+NEWSLETTER_FROM = ""
+# Sign-ups per visitor per UTC day, and confirmation emails per UTC day for the whole site.
+NEWSLETTER_PER_VISITOR_DAILY = "5"
+NEWSLETTER_CONFIRMS_DAILY = "100"
+# An issue dated more than this many days ago isn't sent (the list switched on late, or sending was off).
+NEWSLETTER_MAX_AGE_DAYS = "14"
+
+# Pending confirmations, the sign-up limits and the record of what was sent. Jason creates the namespace
+# (`npx wrangler kv namespace create commons-wire-email`) and puts its id here. Without it the sign-up refuses and
+# nothing is sent (fails closed).
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets (never in this file):
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put IP_SALT          # any long random string; keys the per-visitor and per-inbox limits
+
+# Console output only: no invocation logs (they would carry request URLs and headers). The Worker's own lines never
+# hold an address.
+[observability]
+enabled = true
+[observability.logs]
+invocation_logs = false
