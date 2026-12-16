@@ -60,11 +60,17 @@ bind you. Finish with the note ROUTINE.md describes.
      abstracts;
    - `node scripts/read.mjs --text <url>`: a page's text, a feed's, or a PDF's, to quote from;
    - `node scripts/read.mjs --links <url>`: the links a page carries, research-looking ones marked `*`;
-   - `node scripts/read.mjs --discover <url>`: a site's feed, found the way a reader's app finds one.
+   - `node scripts/read.mjs --discover <url>`: a site's feed, found the way a reader's app finds one;
+   - `node scripts/read.mjs --refs <DOI or arXiv page>`: the works an item cites, from OpenAlex, an open index of
+     research;
+   - `node scripts/read.mjs --work <DOI, or title words>`: a cited work in OpenAlex, with its authors, its abstract
+     (where OpenAlex has one) and the `text_url` to check it at.
 8. Read the feed of every source in `wire/sources.json` whose status is **reviewed** or **approved**. Its `notes`
    say where its abstracts are and what to watch for (newsletters that point elsewhere, tracking parameters).
 9. Then search for recent studies on each of the subjects (web search, restricted to the window). A result from a
-   site not in `wire/sources.json` may be an item if it qualifies and `--can` allows it.
+   site not in `wire/sources.json` may be an item if it qualifies and `--can` allows it. If this session has the
+   Consensus connector (its `search` tool), you may search with it too, but what it returns is a lead: read each
+   study on its own page or through `read.mjs` before it can be an item, and never quote Consensus or link to it.
 10. **A proposed source is never read as a source until Jason approves it.** Don't read its feed, and don't take an
     item from its site. A rejected source's feed is never read either.
 
@@ -114,6 +120,14 @@ bind you. Finish with the note ROUTINE.md describes.
     proposed:
       - host: example.org
         pointed_by: [short-id]
+    citations:
+      - item: short-id
+        claim: "the item's own words that rest on another work"
+        work: "The cited work's own title"
+        url: https://doi.org/10.0000/the-cited-work
+        text_url: https://api.openalex.org/works/doi:10.0000/the-cited-work
+        found_via: "read.mjs --refs"
+        result: supports
     ---
 
     ## What the research found
@@ -126,6 +140,10 @@ bind you. Finish with the note ROUTINE.md describes.
       the abstract page.
     - `url` is the item's own https address, without tracking parameters (`utm_…`, `?source=…`).
     - `proposed` lists this week's new source proposals (below), or is left out when there are none.
+    - `citations` lists the borrowed claims you checked (steps 23a to 23c), at most 3, or is left out when there are
+      none. `claim` is the item's own words, verbatim; `url` is the cited work's address (its doi.org link, or its own
+      page); `text_url` is where its text was read (the `text_url` that `read.mjs --work` prints, or its own page);
+      `found_via` says how you found it; `result` is `supports`, `differs`, `not-found` or `unreadable`.
 19. The body has the sections in `wire/issue.json`, in order, as `##` headings and nothing else at that level (`###`
     is fine inside one). About 600 to 1,200 words in all, written to `FRAMEWORK.md`'s writing principles: concrete
     first, no jargon left untranslated, a point of view without polemic.
@@ -137,7 +155,8 @@ bind you. Finish with the note ROUTINE.md describes.
     - **The commune layer**: where the research shows people routing care, knowledge or resources through each other
       rather than through market or state intermediaries. If it shows none, say so plainly.
     - **What we don't know**: what was read only as an abstract, what's preliminary, what data would settle it, what
-      the item cites that we didn't check, and when an item summarises a longer work we didn't read.
+      the item cites that we didn't check, and when an item summarises a longer work we didn't read. This is where
+      the citation check (step 23b) usually reports, unless it changes how a finding reads.
     - **A question to carry**: one question for the reader to take into their own week.
 20. **Attribution and labels.** Every finding says whose it is. Interpretation is always labelled as ours ("our
     reading", "we read this as"); never present a reading as a finding. That holds for the summary, and for sentences
@@ -154,11 +173,44 @@ bind you. Finish with the note ROUTINE.md describes.
     figure its data support, or attribute the figure to the source's own estimate. **Dates and actors** are as the
     source gives them: who acted (the agency, not the program it runs) and when (“late 2021 and early 2022”, not a
     tidier date).
-22. **Links** go only to the items, https://power-explained.jason-edelman.org/ and this repo's pages
-    (https://jedelman.github.io/commons-wire/… and https://github.com/jedelman/commons-wire/…). Absolute https links
-    only. No @handles, no raw HTML.
+22. **Links** go only to the items, the cited works in `citations`, https://power-explained.jason-edelman.org/ and
+    this repo's pages (https://jedelman.github.io/commons-wire/… and https://github.com/jedelman/commons-wire/…).
+    Absolute https links only. No @handles, no raw HTML.
 23. **No private people.** Name authors of published work, officials and organizations; never a private person (a
     commenter, an interviewee a source doesn't name as public, a resident), even if a source names them.
+
+## Checking what carries weight
+
+An item often leans on other work: "a common reading of the literature", "the consensus value", "an estimate by
+Bartik (2026)". The issue repeats it, and nothing has checked it. These steps check the one or two that matter most,
+against the cited work's own words.
+
+23a. **Find the borrowed claims.** Look for what the issue says that an item takes from other work rather than from
+     its own data: a consensus, a literature, an estimate attributed to someone else, a figure the item cites. Pick
+     the one or two that carry the most weight (a finding stands on it, the issue repeats its figure, a reading leans
+     on it); at most 3. If none carries weight, check none, and say so in the PR.
+23b. **Check each against the cited work.**
+     - **Find it**: in the item's reference list (`read.mjs --refs <the item's DOI or arXiv page>`), in a link in
+       the item, or with `read.mjs --work <title words, authors, year>`, which is a search: confirm the title and
+       authors. Consensus's `search`, if this session has it, may help find it; it is a lead, never the check.
+     - **Read it**: `read.mjs --work <its DOI>` prints the abstract OpenAlex holds and the `text_url` to check it at.
+       Or read the work's own page with `--text`, where `--can` allows it.
+     - **Compare**: does the work say what the item, and the issue, say it says, for the same thing, in the same
+       scope, with the same numbers? Look for a figure for a package cited as a figure for one part of it, a range
+       rounded to a point ("around 0.1" for "0.05–0.15"), a condition dropped, or a different population or period.
+     - **Record it** in `citations` (step 18), with one result:
+       - `supports`: its own words say it. Quote them in the body, a short exact passage linked to the work's `url`.
+       - `differs`: it says something narrower, broader or different. Quote what it says, linked to its `url`, and
+         say plainly how it differs.
+       - `not-found`: you couldn't identify the work. Say so.
+       - `unreadable`: you found it, but couldn't read it (closed, or no abstract anywhere `--can` allows). Say so.
+     - **Write it** where the claim is discussed: usually under "What we don't know", or next to the finding when
+       the check changes how it reads. The same rules hold: exact quotes, readings labelled, the work's authors named
+       as its own record gives them, and its figures stated with their base and units. When you read only the
+       abstract, say so: an abstract is not the paper.
+23c. **Only the work's own text is a check.** A search engine's or a research assistant's summary (Consensus's
+     answers included), a secondary source's account of the work, or your memory of it never counts. `verify.mjs`
+     checks every `claim` against its item's text and every quote of a cited work against its `text_url`.
 
 ## Proposing sources
 
@@ -203,6 +255,10 @@ bind you. Finish with the note ROUTINE.md describes.
     >    report, a preprint, an abstract) stated.
     > 7. **The window by publication date**: each item's `published` is the date the source gives (not an updated
     >    date) and falls in the issue's window; flag any page whose dates disagree.
+    > 8. **Checked citations**: for each entry in `citations`, read the cited work at its `text_url` (and its own
+    >    page, where `--can` allows). Does the quoted passage say what the issue says it says, in the same scope? Is
+    >    the result (`supports`, `differs`, `not-found`, `unreadable`) the right one? Is there a borrowed claim that
+    >    carries more weight than the ones checked?
     > Also: does each item count (research with data, on a subject)? Is anyone private named? Is each proposal's
     > evidence true? Is anything the sources cite but the issue didn't check presented as checked?
 
@@ -223,6 +279,8 @@ bind you. Finish with the note ROUTINE.md describes.
       waiting from earlier weeks, and how to decide (set its `status` in `wire/sources.json` to `approved` or
       `rejected`, with a note);
     - sites that items pointed to but that offered no feed, and any unreachable pages;
+    - the citation check: each claim checked, the work, how you found it, and the result; or that none carried
+      weight, and why;
     - the checks: verify's last line, `render.mjs --check`, `npm test`, and the fresh-context check: whether it ran,
       what it found in each category, and what you fixed (or that it couldn't run, and your own pass isn't independent);
     - that the email-ready files (`issues/<week>.email.html`, `.txt`) are ready, and nothing was sent.
@@ -240,6 +298,7 @@ bind you. Finish with the note ROUTINE.md describes.
 - State a figure that isn't in a source the issue quotes.
 - Present interpretation as finding: label readings "our reading".
 - Present your own check as an independent one.
+- Count a search tool's or a research assistant's summary (Consensus's included) as checking a source, or quote it.
 - Post or send anything: no email, no social post, no comment anywhere. The final note is the only message.
 - Get around a block, read a proposed source before Jason approves it, or re-propose a rejected one.
 - Change anything outside `issues/`, `wire/sources.json` and `index.html`, including this file, `FRAMEWORK.md` and

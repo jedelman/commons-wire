@@ -21,7 +21,10 @@
 //   - every figure in the body appears in the text of an item the issue quotes (dates and week numbers excepted);
 //   - no @handles, no links but the items, power-explained.jason-edelman.org and this repo's pages;
 //   - at most 12 items and 3 per source; no item from a source still waiting for Jason; every proposal is in
-//     wire/sources.json as proposed, and none is a rejected source.
+//     wire/sources.json as proposed, and none is a rejected source;
+//   - each checked citation (at most 3): its `claim` is verbatim in its item's text; a citation that `supports` or
+//     `differs` is quoted in the body, linked to its `url`, and every such quote is verbatim in its `text_url` (often
+//     OpenAlex's record of the work, whose abstract is rebuilt from OpenAlex's inverted index).
 // A passing issue's quotes and figures are recorded in issues/verified.json, so a later run doesn't fail an old issue
 // because a feed has moved on (as the research watch stamps `verified`); --recheck fetches them again anyway.
 import { execFileSync } from 'node:child_process';
@@ -33,12 +36,14 @@ import { pathToFileURL } from 'node:url';
 import {
   ROOT, AGENT, Closed, fetchReadable, readCapped, decodeBody, isPdf, isXml, feedTexts, htmlToText, normalize, matchable, dehyphenate,
   parseFrontMatter, units, blocks, quotesIn, LINK, bodyFigures, numberIn, hostOf, allowedLink, isoWeek, readJSON,
-  loadSources, loadFormat, issueFiles, WEEK_FILE,
+  loadSources, loadFormat, issueFiles, WEEK_FILE, isOpenAlex, openAlexText,
 } from './lib.mjs';
 
-export const MAX_ITEMS = 12, MAX_PER_SOURCE = 3, MIN_QUOTED_ITEMS = 3, MAX_QUOTE = 600, WINDOW_DAYS = 7;
-const KEYS = ['title', 'summary', 'week', 'date', 'items', 'proposed'];
+export const MAX_ITEMS = 12, MAX_PER_SOURCE = 3, MIN_QUOTED_ITEMS = 3, MAX_QUOTE = 600, WINDOW_DAYS = 7, MAX_CITATIONS = 3;
+const KEYS = ['title', 'summary', 'week', 'date', 'items', 'proposed', 'citations'];
 const ITEM_KEYS = ['id', 'title', 'url', 'source', 'published', 'read', 'text_url'];
+const CITATION_KEYS = ['item', 'claim', 'work', 'url', 'text_url', 'found_via', 'result'];
+export const CITATION_RESULTS = ['supports', 'differs', 'not-found', 'unreadable'];
 const STATUSES = ['reviewed', 'proposed', 'approved', 'rejected'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const https = (u) => /^https:\/\/[^/\s]+/.test(String(u || ''));
@@ -131,6 +136,15 @@ export function textGetter({ fetch: f = fetch, robots = new Map(), cacheDir = jo
         texts = [text, dehyphenate(text.replace(/\s+/g, ' '))];
       } else {
         const text = decodeBody(buf, type);
+        if (/json/i.test(type) && isOpenAlex(final || url)) {
+          let data;
+          try { data = JSON.parse(text); } catch { return { error: 'OpenAlex sent JSON that does not parse' }; }
+          const t = openAlexText(data);
+          if (!t) return { error: 'OpenAlex has no title or abstract for this work' };
+          const c = { url, final, type, at: new Date().toISOString(), texts: [t] };
+          toCache(c);
+          return c;
+        }
         texts = isXml(type, text) ? feedTexts(text) : /html/i.test(type) || /^\s*</.test(text.slice(0, 200)) ? [htmlToText(text)] : [text];
       }
       const c = { url, final, type, at: new Date().toISOString(), texts };
@@ -210,6 +224,26 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
   }
   if (Array.isArray(meta.proposed) && meta.proposed.length > 3) P(`front matter: ${meta.proposed.length} proposals; at most 3`);
 
+  // ── checked citations: a claim an item takes from another work, checked against that work's own text
+  if (meta.citations !== undefined && !Array.isArray(meta.citations)) P('front matter: citations must be a list');
+  const citations = Array.isArray(meta.citations) ? meta.citations : [];
+  if (citations.length > MAX_CITATIONS) P(`front matter: ${citations.length} citations; at most ${MAX_CITATIONS}`);
+  const itemById = new Map(items.map((it) => [it.id, it]));
+  for (const [i, c] of citations.entries()) {
+    const at = `citation ${i + 1}${c.work ? ` (${String(c.work).slice(0, 40)})` : ''}`;
+    for (const k of Object.keys(c)) if (!CITATION_KEYS.includes(k)) P(`${at}: unknown key "${k}" (keys: ${CITATION_KEYS.join(', ')})`);
+    for (const k of ['item', 'claim', 'work', 'found_via', 'result']) if (typeof c[k] !== 'string' || !c[k].trim()) P(`${at}: ${k} is missing`);
+    if (c.item && !itemById.has(c.item)) P(`${at}: item ${c.item} isn't one of the issue's items`);
+    if (c.result && !CITATION_RESULTS.includes(c.result)) P(`${at}: result must be one of ${CITATION_RESULTS.join(', ')}`);
+    const checked = c.result === 'supports' || c.result === 'differs';
+    if (checked || c.result === 'unreadable') { if (!https(c.url)) P(`${at}: url must be the cited work's https address (its doi.org link, or its own page)`); }
+    else if (c.url !== undefined && !https(c.url)) P(`${at}: url must be an https address`);
+    if (checked && !https(c.text_url)) P(`${at}: text_url must be an https address where the cited work's text is read`);
+    if (c.text_url !== undefined && !https(c.text_url)) P(`${at}: text_url must be an https address`);
+    if (c.url && items.some((it) => it.url === c.url)) P(`${at}: url is one of the issue's items; a citation is a work an item cites`);
+    if (c.claim && String(c.claim).split(/\s+/).filter(Boolean).length < 2) P(`${at}: claim must be at least two words of the item's own text`);
+  }
+
   // ── sections
   const heads = blocks(body).filter((b) => /^h\d$/.test(b.type));
   for (const h of heads) if (h.type === 'h1') P(`line ${h.line}: no # heading (the title is in the front matter)`);
@@ -226,6 +260,11 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
 
   // ── quotation marks, quotes and links
   const itemByUrl = new Map(items.map((it) => [it.url, it]));
+  for (const [i, c] of citations.entries()) {
+    if ((c.result === 'supports' || c.result === 'differs') && https(c.url) && https(c.text_url) && !itemByUrl.has(c.url)) {
+      itemByUrl.set(c.url, { id: `citation ${i + 1}`, url: c.url, text_url: c.text_url, citation: true });
+    }
+  }
   const quotes = [], linked = new Set();
   for (const u of us) {
     const bare = u.text.replace(/\]\([^)\s]*\)/g, ']');
@@ -247,15 +286,21 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
       quotes.push({ quote: q.quote, item, line: u.line });
     }
   }
-  const quotedItems = new Set(quotes.map((q) => q.item.id));
+  const quotedItems = new Set(quotes.filter((q) => !q.item.citation).map((q) => q.item.id));
+  for (const [i, c] of citations.entries()) {
+    if ((c.result === 'supports' || c.result === 'differs') && !quotes.some((q) => q.item.citation && q.item.url === c.url)) {
+      P(`citation ${i + 1}: it ${c.result === 'supports' ? 'supports' : 'differs from'} the claim, so the body must quote the cited work's own words, linked to ${c.url || 'its url'}`);
+    }
+  }
   if (quotedItems.size < MIN_QUOTED_ITEMS) P(`quotes come from ${quotedItems.size} item${quotedItems.size === 1 ? '' : 's'}; they must come from at least ${MIN_QUOTED_ITEMS}`);
   for (const it of items) if (it.url && !linked.has(it.url)) P(`item ${it.id}: never linked in the body`);
 
   const noLinks = body.replace(/\]\([^)\s]*\)/g, ']');
-  for (const m of body.matchAll(LINK)) if (!allowedLink(m[2], [...urls])) P(`link not allowed: ${m[2]} (absolute https links to the items, power-explained.jason-edelman.org and this repo's pages only)`);
+  const citedUrls = citations.map((c) => c.url).filter(https);
+  for (const m of body.matchAll(LINK)) if (!allowedLink(m[2], [...urls, ...citedUrls])) P(`link not allowed: ${m[2]} (absolute https links to the items, power-explained.jason-edelman.org and this repo's pages only)`);
   for (const m of noLinks.matchAll(/\b(?:https?:\/\/|www\.)[^\s)<>\]]+/gi)) {
     const u = m[0].replace(/[.,;:]+$/, '');
-    if (!allowedLink(u, [...urls])) P(`link not allowed: ${u}`);
+    if (!allowedLink(u, [...urls, ...citedUrls])) P(`link not allowed: ${u}`);
   }
   for (const m of noLinks.matchAll(/(^|[\s(“'])@([A-Za-z0-9_][\w.-]*)/g)) P(`an @handle: @${m[2]} (none in an issue)`);
   if (/<[a-z!/]/i.test(noLinks)) P('raw HTML in the body; write markdown only');
@@ -263,6 +308,8 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
   // ── against the sources
   const recQuotes = new Set((!recheck && record?.quotes || []).map((q) => `${q.text_url}\n${normalize(q.quote)}`));
   const recFigures = new Set(!recheck && record?.figures || []);
+  const recClaims = new Set((!recheck && record?.claims || []).map((c) => `${c.text_url}\n${normalize(c.claim)}`));
+  const claims = citations.filter((c) => c.claim && itemById.has(c.item)).map((c) => ({ claim: c.claim, item: itemById.get(c.item) }));
   const figures = bodyFigures(body);
   let fetched = 0;
   if (getText) {
@@ -272,6 +319,13 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
       const t = await getText(q.item.text_url);
       if (t.error) P(`line ${q.line}: couldn't read ${q.item.id}'s text at ${q.item.text_url} (${t.error})`);
       else if (!t.texts.some((x) => x.includes(matchable(q.quote)))) P(`line ${q.line}: not verbatim in ${q.item.id}'s text (${q.item.text_url}): “${q.quote}”`);
+    }
+    for (const c of claims) {
+      if (recClaims.has(`${c.item.text_url}\n${normalize(c.claim)}`)) continue;
+      fetched++;
+      const t = await getText(c.item.text_url);
+      if (t.error) P(`citation claim: couldn't read ${c.item.id}'s text at ${c.item.text_url} (${t.error})`);
+      else if (!t.texts.some((x) => x.includes(matchable(c.claim)))) P(`citation claim: not verbatim in ${c.item.id}'s text (${c.item.text_url}): “${c.claim}”`);
     }
     const quotedUrls = [...new Set(quotes.map((q) => q.item.text_url))];
     for (const n of figures) {
@@ -285,7 +339,10 @@ export async function checkIssue(src, { week: fileWeek, sources = { sources: [] 
     }
   }
   const out = { problems, quotes, figures, items, fetched };
-  if (!problems.length && getText) out.record = { at: now.toISOString(), quotes: quotes.map((q) => ({ item: q.item.id, text_url: q.item.text_url, quote: q.quote })), figures };
+  if (!problems.length && getText) {
+    out.record = { at: now.toISOString(), quotes: quotes.map((q) => ({ item: q.item.id, text_url: q.item.text_url, quote: q.quote })), figures };
+    if (claims.length) out.record.claims = claims.map((c) => ({ item: c.item.id, text_url: c.item.text_url, claim: c.claim }));
+  }
   return out;
 }
 
