@@ -111,12 +111,49 @@ export async function unseal(token, sealed) {
   }
 }
 
-/** Anything that looks like an email address, taken out of a line before it's logged. */
-export const scrub = (s) => String(s ?? '').replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+/g, '[address]')
+/** Anything that looks like an email address, plain or URL-encoded (a%40b.org), taken out of a line before it's logged. */
+export const scrub = (s) => String(s ?? '').replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+/g, '[address]').replace(/[^\s@<>"'(),;:/?=&]+%40[^\s@<>"'(),;:/?=&]+/gi, '[address]')
+
+const scrubbed = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'string' ? scrub(v).slice(0, 300) : v]))
 
 /** One log line, as JSON, with every string scrubbed of addresses. Addresses never go in a log. */
 export function log(fields) {
-  const out = {}
-  for (const [k, v] of Object.entries(fields)) out[k] = typeof v === 'string' ? scrub(v).slice(0, 300) : v
-  console.log(JSON.stringify({ worker: 'commons-wire-email', ...out }))
+  console.log(JSON.stringify({ worker: 'commons-wire-email', ...scrubbed(fields) }))
+}
+
+/**
+ * A line a person must see: to the error log, scrubbed the same way, with `alert` saying what happened and what to do.
+ * (Every line meant for a person carries "alert", so one filter on the Worker's logs finds them all.)
+ */
+export function alert(message, fields = {}) {
+  console.error(JSON.stringify({ worker: 'commons-wire-email', ...scrubbed(fields), alert: scrub(message).slice(0, 300) }))
+}
+
+// ── Bodies, read no further than a limit ──────────────────────────────────────────────────────────────────────────
+
+export class TooLarge extends Error {}
+
+/**
+ * A body's bytes (a ReadableStream, or null), read no further than `max` bytes: a longer one throws TooLarge, and the
+ * rest is never read. Bytes, not characters: a page of three-byte characters counts three for each.
+ */
+export async function readCapped(body, max) {
+  if (!body) return new Uint8Array(0)
+  const reader = body.getReader()
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      throw new TooLarge(`larger than ${max} bytes`)
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const c of chunks) { bytes.set(c, at); at += c.byteLength }
+  return bytes
 }

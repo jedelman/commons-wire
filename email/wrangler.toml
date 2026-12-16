@@ -39,8 +39,13 @@ NEWSLETTER_FROM = ""
 # Sign-ups per visitor per UTC day, and confirmation emails per UTC day for the whole site.
 NEWSLETTER_PER_VISITOR_DAILY = "5"
 NEWSLETTER_CONFIRMS_DAILY = "100"
-# An issue dated more than this many days ago isn't sent (the list switched on late, or sending was off).
+# An issue dated more than this many days ago isn't sent (the list switched on late, or sending was off). A send that
+# fails is tried again every hour until then. A skip for age isn't recorded: raising this lets an unsent newest issue
+# inside the new window go (which is how to try again a week that ran out of time).
 NEWSLETTER_MAX_AGE_DAYS = "14"
+# The first week that may be sent, e.g. "2026-W52"; empty for any. To open the list without sending the newest issue,
+# set this to the week after it. No week before it is ever sent. Anything but a week stops every send, with an alert.
+NEWSLETTER_FIRST_WEEK = ""
 
 # The ledger: one SQLite-backed Durable Object (class Ledger in main.js, logic in ledger.js) that holds what must be
 # decided once: each week's send (the claim, the tries, what left), the day's sign-up counts, and pending confirmations
@@ -53,6 +58,15 @@ class_name = "Ledger"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Ledger"]
+
+# POSTs to /api/subscribe and /api/confirm: at most 10 a minute per visitor (an HMAC of the network address), checked
+# in the Worker before the ledger is called (worker.js). Cloudflare's rate limiter counts at each location, loosely: it
+# keeps a flood off the one Durable Object; the ledger's daily limits stay exact. namespace_id is any number chosen for
+# this Worker, unique in the account; there is nothing to create.
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
 
 # Secrets (never in this file):
 #   npx wrangler secret put RESEND_API_KEY

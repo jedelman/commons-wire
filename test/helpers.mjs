@@ -74,10 +74,14 @@ export function syncStorage(m = new Map()) {
  *
  * `racy: true` is the control: each call reads the storage, waits, and only then decides and writes, as a store
  * without a single writer (Workers KV) does. The tests in parallel must fail against it.
+ *
+ * The ledger's clock (the Durable Object's Date.now()) is the real one until `setTime(ms)` sets it.
  */
 export function fakeLedger(LedgerState, LEDGER_METHODS, { latency = 1, racy = false } = {}) {
   const storage = syncStorage();
-  const state = new LedgerState(storage);
+  let time = null;
+  const clock = () => time ?? Date.now();
+  const state = new LedgerState(storage, clock);
   const wait = () => new Promise((ok) => setTimeout(ok, latency));
   const run = async (name, args) => {
     if (!racy) return state[name](...args);
@@ -87,7 +91,7 @@ export function fakeLedger(LedgerState, LEDGER_METHODS, { latency = 1, racy = fa
     view.put = (k, v) => { writes.push([k, structuredClone(v)]); put(k, v); };
     view.delete = (k) => { writes.push([k, undefined]); return del(k); };
     await wait();
-    const out = new LedgerState(view)[name](...args);
+    const out = new LedgerState(view, clock)[name](...args);
     for (const [k, v] of writes) (v === undefined ? storage.m.delete(k) : storage.m.set(k, v));
     return out;
   };
@@ -98,7 +102,7 @@ export function fakeLedger(LedgerState, LEDGER_METHODS, { latency = 1, racy = fa
     return out === undefined ? undefined : structuredClone(out);
   }]));
   const names = [];
-  return { idFromName: (n) => { names.push(n); return `id:${n}`; }, get: (id) => { assert(id === 'id:ledger'); return stub; }, names, storage, state, stub };
+  return { idFromName: (n) => { names.push(n); return `id:${n}`; }, get: (id) => { assert(id === 'id:ledger'); return stub; }, names, storage, state, stub, setTime: (ms) => { time = ms; } };
 }
 
 function assert(ok) { if (!ok) throw new Error('the ledger is one instance, named "ledger"'); }

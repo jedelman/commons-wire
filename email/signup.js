@@ -7,11 +7,15 @@
 // - Addresses are private. They live in Resend. The ledger (ledger.js) holds one only while its confirmation is
 //   pending, for two days, encrypted under a key derived from its token and kept under a hash of the token. None is
 //   ever logged, written to a record or put on a page.
-// - Abuse is bounded: a honeypot field; confirmation emails per day for the whole site, checked first; sign-ups per
-//   visitor per day (an HMAC of the network address); and one confirmation per inbox per day ("+tags" and Gmail's dots
-//   don't make a new inbox), marked before sending and kept even if the send fails. All three are checked and counted
-//   in one step in the ledger, so requests in parallel can't slip past them. Someone who rotates networks can still
-//   spend the site's daily cap; no one can send one inbox more than one confirmation a day.
+// - Abuse is bounded: a honeypot field; a rate per visitor at the Worker (worker.js, API_LIMIT); confirmation emails
+//   per day for the whole site, checked first; sign-ups per visitor per day (an HMAC of the network address); and one
+//   confirmation per inbox per day ("+tags" and Gmail's dots don't make a new inbox), marked before sending and kept
+//   if the send may have gone. All three are checked and counted in one step in the ledger, so requests in parallel
+//   can't slip past them. Only a definite refusal from Resend (a 4xx: nothing was sent) undoes the inbox's mark and
+//   gives back the site's count. Someone who rotates networks can still spend the site's daily cap; no one can send
+//   one inbox more than one confirmation a day.
+// - One Confirm press at a time: the press takes the pending confirmation in the ledger, so a second press (a double
+//   click, a second tab) waits rather than run alongside it.
 // - An address whose contact in Resend is unsubscribed is never signed up again from here (see confirm).
 import { esc, sha256hex, setting, normalizeEmail, inboxOf, inboxMark, log, originOf, siteOf, ready, signupOpen, seal, unseal } from './lib.js'
 import { call } from './resend.js'
@@ -20,6 +24,9 @@ import { ledgerOf } from './ledger.js'
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const DAY_MS = 86400_000
+// After Resend's rate limit (429), the confirmation is asked for once more, after this long.
+const RETRY_MS = 1000
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 export const NOT_OPEN = { status: 503, body: { error: "Commons Wire by email isn't open yet." } }
 
@@ -73,9 +80,9 @@ const repeated = (r) => r.status === 409 && ['invalid_idempotent_request', 'conc
 
 /**
  * POST /api/subscribe { email, website }: { status, body }. The answer is the same whether or not the address was
- * asked before; only a failed send says otherwise.
+ * asked before; only a failed send says otherwise. `wait` is the pause before the retry after a 429 (the tests set it).
  */
-export async function subscribe({ env, body, visitor, fetch: f = fetch, now = Date.now() }) {
+export async function subscribe({ env, body, visitor, fetch: f = fetch, now = Date.now(), wait = pause }) {
   if (!signupOpen(env)) return NOT_OPEN
   if (!body || typeof body !== 'object') return { status: 400, body: { error: 'Send your email address.' } }
   const sent = { status: 200, body: { ok: true, note: 'Check your email for a link to confirm. Nothing comes until you do.' } }
@@ -98,13 +105,23 @@ export async function subscribe({ env, body, visitor, fetch: f = fetch, now = Da
   if (a.cap === 'visitor') return { status: 429, body: { error: 'Too many sign-ups from here today. Try again tomorrow.' } }
   if (!a.send) return sent // this inbox was sent its confirmation today
   const mail = confirmationEmail({ link: `${originOf(env)}/confirm/#t=${t}`, site: siteOf(env) })
-  // one key per inbox per UTC day, so Resend itself sends that inbox one confirmation a day whatever happens here
-  const r = await call(env, 'POST', '/emails', { from: env.NEWSLETTER_FROM, to: [email], ...mail }, { fetch: f, idempotencyKey: `confirm/${inbox}/${day}` })
+  // one key per inbox, per UTC day and per attempt (a new attempt only after Resend refused the last, sending nothing),
+  // so Resend itself sends that inbox one confirmation a day whatever happens here
+  const ask = () => call(env, 'POST', '/emails', { from: env.NEWSLETTER_FROM, to: [email], ...mail }, { fetch: f, idempotencyKey: `confirm/${inbox}/${day}/${a.attempt}` })
+  let r = await ask()
+  if (r.status === 429) { // Resend's rate limit: nothing was sent; once more, after a pause
+    await wait(RETRY_MS)
+    r = await ask()
+  }
   if (r.ok || repeated(r)) return sent
   log({ step: 'confirmation', ok: false, status: r.status, error: r.data?.name || null })
-  // The inbox's mark stays: no second confirmation today, even after a failure. A refusal (4xx) sent nothing, so the
-  // address is forgotten now; after a timeout or a 5xx the email may have gone, so its link keeps working.
-  if (r.status >= 400 && r.status < 500) await ledger.forget(tokenHash)
+  // A refusal (a 4xx, a second 429 included) sent nothing: the sign-up is undone in the ledger (the address forgotten,
+  // the inbox's mark cleared, the site's count given back), so asking again sends one. After a timeout or a 5xx the
+  // email may have gone: the mark stays (no second one today), and its link keeps working.
+  if (r.status >= 400 && r.status < 500) {
+    await ledger.refused({ day, inbox, tokenHash, attempt: a.attempt })
+    return { status: 502, body: { error: "The confirmation email couldn't be sent. Try again in a little while." } }
+  }
   return { status: 502, body: { error: "The confirmation email may not have been sent. If it hasn't come within the hour, try again tomorrow." } }
 }
 
@@ -130,12 +147,19 @@ export async function confirm({ env, body, fetch: f = fetch, now = Date.now() })
   if (!TOKEN.test(t)) return { status: 400, body: { error: "That link isn't complete. Open it again from the email." } }
   const ledger = ledgerOf(env)
   const tokenHash = await sha256hex(t)
-  const sealed = await ledger.pending(tokenHash, now)
-  const email = sealed ? await unseal(t, sealed) : null
-  if (!email) return { status: 400, body: { error: 'That link has expired or was already used. Sign up again on this page.' } }
+  // this press takes the pending confirmation; a second press while it works is told to wait
+  const p = await ledger.take(tokenHash, now)
+  if (p?.busy) return { status: 429, body: { error: 'That link is being confirmed already. Wait a moment, then press Confirm again.' } }
+  const email = p ? await unseal(t, p.sealed) : null
+  if (!email) {
+    if (p) await ledger.forget(tokenHash) // a record this token can't open never will
+    return { status: 400, body: { error: 'That link has expired or was already used. Sign up again on this page.' } }
+  }
   const seg = env.RESEND_SEGMENT_ID
-  const failed = (step, r) => {
+  // a failed press gives the pending confirmation back, so the link works again
+  const failed = async (step, r) => {
     log({ step: `confirm:${step}`, ok: false, status: r.status, error: r.data?.name || null })
+    await ledger.putBack(tokenHash, p.at)
     return { status: 502, body: { error: "That didn't go through. Try the link again in a little while." } }
   }
   const api = (method, path, b) => call(env, method, path, b, { fetch: f })

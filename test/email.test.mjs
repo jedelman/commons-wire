@@ -10,10 +10,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakeLedger, fixture } from './helpers.mjs';
 import { subscribe, confirm, confirmationEmail, UNSUBSCRIBED } from '../email/signup.js';
-import { sendLatest, readManifest, readSite, issueEmail, NOTICE_MARK } from '../email/send.js';
+import { sendLatest, readManifest, readSite, issueEmail, realDate, broadcastName, AUTO, NOTICE_MARK } from '../email/send.js';
 import { UNSUBSCRIBE, noTags } from '../email/resend.js';
 import { inboxOf, inboxMark, sha256hex, ready, signupOpen, scrub, seal, unseal, CSP } from '../email/lib.js';
-import { LedgerState, LEDGER_METHODS, LEASE_MS, ledgerOf } from '../email/ledger.js';
+import { LedgerState, LEDGER_METHODS, LEASE_MS, TAKE_MS, ledgerOf } from '../email/ledger.js';
 import worker from '../email/worker.js';
 import { loadIssue, issueEmail as renderEmail, issueText as renderText, manifest, NOTICE_MARK as RENDER_MARK } from '../scripts/render.mjs';
 
@@ -67,7 +67,8 @@ function fake(routes = {}, site = {}, { latency = 0 } = {}) {
  * while a draft or scheduled, sent only while a draft (then "queued"). `existing` are broadcasts already there.
  */
 function broadcasts(site, { existing = [], latency = 0, failCreate = null } = {}) {
-  const all = existing.map((b) => ({ segment_id: 'seg-1', ...b }));
+  // Resend's own format for created_at
+  const all = existing.map((b) => ({ segment_id: 'seg-1', created_at: '2026-12-16 10:00:00.000000+00', ...b }));
   let n = 0;
   const sends = [];
   const find = (c) => all.find((b) => b.id === decodeURIComponent(c.path.split('/')[2]));
@@ -78,11 +79,11 @@ function broadcasts(site, { existing = [], latency = 0, failCreate = null } = {}
       const newestFirst = [...all].reverse();
       const from = c.query.after ? newestFirst.findIndex((b) => b.id === c.query.after) + 1 : 0;
       const page = newestFirst.slice(from, from + limit);
-      return [200, { object: 'list', has_more: from + limit < newestFirst.length, data: page.map(({ id, name, segment_id, status }) => ({ id, name, segment_id, status })) }];
+      return [200, { object: 'list', has_more: from + limit < newestFirst.length, data: page.map(({ id, name, segment_id, audience_id, status, created_at }) => ({ id, name, segment_id, audience_id, status, created_at })) }];
     },
     'POST /broadcasts': (c) => {
       if (failCreate) return failCreate;
-      const b = { id: `b-${++n}`, status: 'draft', ...c.body };
+      const b = { id: `b-${++n}`, status: 'draft', created_at: '2026-12-16 14:17:00.000000+00', ...c.body };
       all.push(b);
       return [201, { id: b.id }];
     },
@@ -141,8 +142,9 @@ test('sign-up: one confirmation, the token only in the link’s fragment, the ad
   assert.equal(c.body.from, 'Commons Wire <wire@example.org>');
   assert.equal(c.headers.Authorization, 'Bearer re_test');
   assert.ok(c.headers['User-Agent']);
-  // one idempotency key per inbox per UTC day: Resend itself won't send that inbox a second one today
-  assert.equal(c.headers['Idempotency-Key'], `confirm/${await inboxMark(e, 'a@b.org')}/2026-12-16`);
+  // one idempotency key per inbox per UTC day (and per attempt: a new one only after a refusal): Resend itself won't
+  // send that inbox a second one today
+  assert.equal(c.headers['Idempotency-Key'], `confirm/${await inboxMark(e, 'a@b.org')}/2026-12-16/1`);
   assert.ok(c.body.subject.includes('Commons Wire'));
   const t = c.body.text.match(/https:\/\/wire\.test\/confirm\/#t=([A-Za-z0-9_-]{43})/)[1];
   assert.ok(c.body.html.includes(`https://wire.test/confirm/#t=${t}`));
@@ -226,32 +228,68 @@ test('sign-up, in parallel: five +tag spellings of one inbox send one confirmati
   assert.ok(out.every((o) => o.status === 200), 'each hears the same');
 });
 
-test('sign-up: a refused send forgets the address but keeps the inbox’s mark; one that may have gone keeps its link', async () => {
-  const day2 = NOW + 86400_000;
-  // refused (4xx): nothing was sent, so nothing is pending; the inbox gets no second confirmation today
+test('sign-up: a refused send undoes the sign-up (the address forgotten, the inbox’s mark cleared, the site’s count given back); one that may have gone keeps its mark and its link (signup429.mjs)', async () => {
+  // refused (4xx): nothing was sent, so nothing is pending, and asking again today sends one, under a new key
   const bad = fake({ 'POST /emails': [422, { name: 'validation_error', message: 'The from domain is not verified: wire@example.org' }] });
-  const e = env();
+  const e = env({ NEWSLETTER_CONFIRMS_DAILY: '1' });
   const { value: out, out: logged } = await quiet(() => subscribe({ env: e, body: { email: 'z@b.org' }, visitor: 'v', fetch: bad.f, now: NOW }));
   assert.equal(out.status, 502);
-  assert.match(out.body.error, /may not have been sent/);
+  assert.match(out.body.error, /couldn't be sent. Try again in a little while/);
   assert.equal(keys(e, 'pending:').length, 0);
-  assert.equal(keys(e, 'count:2026-12-16:i:').length, 1, 'the mark stays');
+  const mark = await inboxMark(e, 'z@b.org');
+  assert.equal(e.LEDGER.storage.get(`count:2026-12-16:i:${mark}`), -1, 'not marked: one attempt refused');
+  assert.equal(e.LEDGER.storage.get('count:2026-12-16:site'), 0, 'the site’s count given back');
+  assert.equal(e.LEDGER.storage.get('count:2026-12-16:v:v'), 1, 'the visitor’s attempt still counts');
   assert.equal(logged.length, 1);
   assert.ok(!/@/.test(logged[0]), `no address in the log: ${logged[0]}`);
   const good = fake({ 'POST /emails': [200, { id: 'em' }] });
-  assert.equal((await subscribe({ env: e, body: { email: 'z@b.org' }, visitor: 'w', fetch: good.f, now: NOW })).status, 200);
-  assert.equal(good.calls.length, 0, 'not again today');
-  assert.equal((await subscribe({ env: e, body: { email: 'z@b.org' }, visitor: 'w', fetch: good.f, now: day2 })).status, 200);
-  assert.equal(good.calls.length, 1, 'tomorrow, yes');
-  // a 5xx or no answer: the email may have gone, so its link keeps working
+  // the site's cap is 1, and the refused attempt didn't spend it
+  assert.equal((await subscribe({ env: e, body: { email: 'z@b.org' }, visitor: 'w', fetch: good.f, now: NOW + 60_000 })).status, 200);
+  assert.equal(good.calls.length, 1, 'sent, now');
+  assert.equal(good.calls[0].headers['Idempotency-Key'], `confirm/${mark}/2026-12-16/2`, 'a key of its own: the refused one can’t answer for it');
+  assert.equal(keys(e, 'pending:').length, 1);
+  assert.equal((await subscribe({ env: e, body: { email: 'z@b.org' }, visitor: 'x', fetch: good.f, now: NOW + 120_000 })).status, 429, 'and that one spent the cap');
+  // a 5xx or no answer: the email may have gone, so its mark stays (no second one today) and its link keeps working
   for (const route of [[503, { message: 'unavailable' }], { throws: 'connection reset' }]) {
     const e2 = env();
     const r = fake({ 'POST /emails': route });
     const { value } = await quiet(() => subscribe({ env: e2, body: { email: 'z@b.org' }, visitor: 'v', fetch: r.f }));
     assert.equal(value.status, 502);
+    assert.match(value.body.error, /may not have been sent/);
     assert.equal(keys(e2, 'pending:').length, 1);
     assert.equal(keys(e2, 'count:').filter((k) => k.includes(':i:')).length, 1);
+    const again = fake({ 'POST /emails': [200, { id: 'em' }] });
+    assert.equal((await subscribe({ env: e2, body: { email: 'z@b.org' }, visitor: 'w', fetch: again.f })).status, 200);
+    assert.equal(again.calls.length, 0, 'not again today');
   }
+});
+
+test('sign-up: Resend’s rate limit (429) is tried once more after a pause; a second 429 is a refusal, undone like one (signup429.mjs)', async () => {
+  // a 429, then the email goes: one confirmation, under one key, after one pause
+  let n = 0;
+  const once = fake({ 'POST /emails': () => (n++ ? [200, { id: 'em' }] : [429, { name: 'rate_limit_exceeded', message: 'Too many requests' }]) });
+  const waits = [];
+  const e = env();
+  const r = await subscribe({ env: e, body: { email: 'a@b.org' }, visitor: 'v', fetch: once.f, now: NOW, wait: async (ms) => { waits.push(ms); } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(waits, [1000]);
+  assert.equal(once.calls.length, 2);
+  assert.equal(once.calls[0].headers['Idempotency-Key'], once.calls[1].headers['Idempotency-Key']);
+  assert.deepEqual(once.calls[0].body, once.calls[1].body);
+  assert.equal(keys(e, 'pending:').length, 1);
+  // two 429s: nothing was sent; the inbox isn't locked out, and asking a minute later sends one
+  const limited = fake({ 'POST /emails': [429, { name: 'rate_limit_exceeded', message: 'Too many requests' }] });
+  const e2 = env();
+  const { value } = await quiet(() => subscribe({ env: e2, body: { email: 'a@b.org' }, visitor: 'v', fetch: limited.f, now: NOW, wait: async () => {} }));
+  assert.equal(value.status, 502);
+  assert.match(value.body.error, /couldn't be sent/);
+  assert.equal(limited.calls.length, 2, 'tried once more, no more');
+  assert.equal(keys(e2, 'pending:').length, 0);
+  const later = fake({ 'POST /emails': [200, { id: 'em' }] });
+  const retry = await subscribe({ env: e2, body: { email: 'a@b.org' }, visitor: 'v', fetch: later.f, now: NOW + 60_000 });
+  assert.equal(retry.status, 200);
+  assert.equal(later.calls.length, 1, 'the retry sends the confirmation (before, it said "Check your email" and sent nothing)');
+  assert.equal(keys(e2, 'pending:').length, 1);
 });
 
 test('sign-up: Resend’s answers to a key it has seen (409 invalid_idempotent_request, concurrent_idempotent_requests) count as sent', async () => {
@@ -392,6 +430,28 @@ test('confirm: fails closed when Resend is down, and the link still works later;
   assert.equal(r.calls.length, 0);
 });
 
+test('confirm: two presses at once add the address once; the second is told to wait, and a failed press frees the link (signup429.mjs)', async () => {
+  const e = env({ LEDGER: ledger({ latency: 2 }) });
+  const t = await pendingToken(e);
+  const adds = [];
+  let inSeg = false;
+  const r = fake({
+    'GET /contacts/a%40b.org': [200, { id: 'c-1', unsubscribed: false }],
+    'GET /contacts/c-1/segments': () => [200, { data: inSeg ? [{ id: 'seg-1' }] : [], has_more: false }],
+    'POST /contacts/c-1/segments/seg-1': (c) => { adds.push(c.path); inSeg = true; return [200, {}]; },
+  }, {}, { latency: 3 });
+  const both = await Promise.all([confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW }), confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW })]);
+  assert.deepEqual(both.map((b) => b.status).sort(), [200, 429]);
+  assert.match(both.find((b) => b.status === 429).body.error, /being confirmed already/);
+  assert.equal(adds.length, 1);
+  assert.equal(keys(e, 'pending:').length, 0);
+  // a press that fails (Resend down) gives the link back at once: the next press works, without waiting TAKE_MS
+  const e2 = env();
+  const t2 = await pendingToken(e2);
+  assert.equal((await quiet(() => confirm({ env: e2, body: { token: t2 }, fetch: fake({ 'GET /contacts/a%40b.org': [503, {}] }).f, now: NOW }))).value.status, 502);
+  assert.equal((await confirm({ env: e2, body: { token: t2 }, fetch: contact().f, now: NOW + 1 })).status, 200);
+});
+
 // ── The email ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const ISSUE = loadIssue(fixture('issue.md'), '2026-W51');
@@ -485,6 +545,37 @@ test('reading the site: no redirect is followed, not even one that stays on the 
   await assert.rejects(readSite('https://evil.example/x', SITE, elsewhere, 'text/html'), /not on the site/);
 });
 
+test('the manifest: an impossible date makes an entry malformed, so the newest can’t skip the age check (misc.mjs)', async () => {
+  for (const d of ['2026-02-31', '2026-13-01', '2020-99-99', '2026-12-15T00:00:00Z', '']) assert.equal(realDate(d), false, d);
+  for (const d of ['2026-12-15', '2024-02-29']) assert.equal(realDate(d), true, d);
+  for (const date of ['2020-99-99', '2026-02-31']) {
+    const m = JSON.parse(manifest([ISSUE]));
+    m.issues[0].date = date;
+    const r = broadcasts(pages([ISSUE], JSON.stringify(m)));
+    const { value } = await quiet(() => sendLatest({ env: env(), now: new Date(NOW), fetch: r.f }));
+    assert.deepEqual(value, { refused: 'the newest entry in the manifest (2026-W51) is malformed', week: '2026-W51' }, date);
+    assert.equal(r.calls.length, 0);
+  }
+});
+
+test('reading the site: at most a megabyte in bytes, as it streams; a longer page is never read whole', async () => {
+  const url = `${SITE}issues/2026-W51.email.html`;
+  const page = (body, headers = {}) => async () => new Response(body, { status: 200, headers });
+  // 600,000 three-byte characters: under a million characters, but 1.8 MB
+  await assert.rejects(readSite(url, SITE, page('€'.repeat(600_000)), 'text/html'), /larger than 1000000 bytes/);
+  assert.equal(await readSite(url, SITE, page('€'.repeat(300_000)), 'text/html'), '€'.repeat(300_000), 'under a megabyte, whole');
+  // a body that never ends: read no further than the limit
+  let pulled = 0;
+  const endless = new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024)); } }, { highWaterMark: 0 });
+  await assert.rejects(readSite(url, SITE, page(endless), 'text/html'), /larger than/);
+  assert.ok(pulled <= 17, `${pulled} chunks of 64 KB`);
+  // a declared length over the limit: refused before reading
+  pulled = 0;
+  const declared = new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(10)); } }, { highWaterMark: 0 });
+  await assert.rejects(readSite(url, SITE, page(declared, { 'Content-Length': '2000000' }), 'text/html'), /larger than/);
+  assert.equal(pulled, 0);
+});
+
 // ── Sending ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('sending: off without config; one broadcast per issue, built as a draft, its status read, then sent', async () => {
@@ -507,8 +598,9 @@ test('sending: off without config; one broadcast per issue, built as a draft, it
   assert.equal(b.from, 'Commons Wire <wire@example.org>');
   assert.ok(b.html.includes(UNSUBSCRIBE) && b.text.includes(UNSUBSCRIBE));
   assert.ok(!('send' in b), 'created as a draft');
-  assert.ok(b.name.length <= 70 && b.name.startsWith('Commons Wire 2026-W51: '), b.name);
-  assert.ok(b.subject.startsWith('Commons Wire: Who keeps the pool'));
+  assert.ok(b.name.length <= 70 && b.name.startsWith(`Commons Wire 2026-W51 ${AUTO}: `), b.name);
+  assert.ok(b.subject.startsWith('Commons Wire: Who keeps the pool'), 'the marker is in the name only, never the subject');
+  assert.ok(!b.subject.includes(AUTO));
   assert.deepEqual(r.sends, ['b-1']);
   const w = e.LEDGER.state.week('2026-W51');
   assert.equal(w.status, 'sent');
@@ -524,6 +616,7 @@ test('sending: off without config; one broadcast per issue, built as a draft, it
 test('sending, in parallel: two runs at once send one broadcast, at the same moment and across an hour boundary (race2.mjs, case 1)', async () => {
   for (const [a, b] of [['2026-12-16T14:17:00Z', '2026-12-16T14:17:00Z'], ['2026-12-16T14:59:59Z', '2026-12-16T15:00:01Z']]) {
     const e = env({ LEDGER: ledger({ latency: 2 }) });
+    e.LEDGER.setTime(Date.parse(a)); // both claims at one instant: the single writer alone keeps them apart
     const r = broadcasts(pages([ISSUE]), { latency: 5 });
     const out = await Promise.all([sendLatest({ env: e, now: new Date(a), fetch: r.f }), sendLatest({ env: e, now: new Date(b), fetch: r.f })]);
     assert.deepEqual(r.sends, ['b-1'], `${a} / ${b}: ${JSON.stringify(out)}`);
@@ -548,6 +641,8 @@ test('control: a ledger that reads, waits and then writes (as Workers KV did) le
   assert.ok(tags.sent.length > 1, `${tags.sent.length} sent`);
   const r = broadcasts(pages([ISSUE]), { latency: 5 });
   const e3 = env({ LEDGER: racy() });
+  // both claims at the same instant, so the claim's `at` can't tell them apart: only a single writer can
+  e3.LEDGER.setTime(NOW);
   await Promise.all([sendLatest({ env: e3, now: new Date(NOW), fetch: r.f }), sendLatest({ env: e3, now: new Date(NOW), fetch: r.f })]);
   assert.ok(r.sends.length > 1, `${r.sends.length} broadcasts sent`);
 });
@@ -575,7 +670,7 @@ test('sending: a broadcast already sent for the week, with an empty ledger, is r
 
 test('sending: a draft left by a run cut short is deleted, and the issue is built afresh from the page as it is now', async () => {
   const e = env();
-  const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51: An earlier title', status: 'draft', html: 'stale' }] });
+  const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51 [auto]: An earlier title', status: 'draft', html: 'stale' }] });
   const out = await sendLatest({ env: e, now: new Date(NOW), fetch: r.f });
   assert.deepEqual(out, { sent: 'b-1', week: '2026-W51', status: 'sent' });
   assert.deepEqual(r.list(), ['GET /broadcasts', 'DELETE /broadcasts/b-old', 'POST /broadcasts', 'GET /broadcasts/b-1', 'POST /broadcasts/b-1/send']);
@@ -583,7 +678,7 @@ test('sending: a draft left by a run cut short is deleted, and the issue is buil
   assert.ok(r.calls[2].body.html.includes(ISSUE.title.replace(/'/g, '&#39;')) || r.calls[2].body.html.includes(ISSUE.title));
   // a draft that can't be deleted stops the run: no second draft, and the claim is given back
   const e2 = env();
-  const r2 = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51: x', status: 'draft' }] });
+  const r2 = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51 [auto]: x', status: 'draft' }] });
   const del = r2.f;
   const f = async (url, init = {}) => (init.method === 'DELETE' ? new Response(JSON.stringify({ name: 'internal_server_error' }), { status: 500 }) : del(url, init));
   await assert.rejects(sendLatest({ env: e2, now: new Date(NOW), fetch: f }), /delete: Resend 500/);
@@ -594,7 +689,7 @@ test('sending: a draft left by a run cut short is deleted, and the issue is buil
 test('sending: statuses are what Resend says; left ones are recorded, canceled, failed or unknown ones recorded and raised for a person', async () => {
   for (const status of ['queued', 'scheduled', 'sending', 'sent']) {
     const e = env();
-    const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51: x', status }] });
+    const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51 [auto]: x', status }] });
     const { value, err } = await quiet(() => sendLatest({ env: e, now: new Date(NOW), fetch: r.f }));
     assert.deepEqual(value, { alreadyLeft: 'b-old', week: '2026-W51', status });
     assert.equal(err.length, 0);
@@ -602,11 +697,12 @@ test('sending: statuses are what Resend says; left ones are recorded, canceled, 
   }
   for (const status of ['canceled', 'failed', 'paused']) {
     const e = env();
-    const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51: x', status }] });
+    const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'b-old', name: 'Commons Wire 2026-W51 [auto]: x', status }] });
     const { value, err } = await quiet(() => sendLatest({ env: e, now: new Date(NOW), fetch: r.f }));
     assert.deepEqual(value, { stopped: 'b-old', week: '2026-W51', status });
     assert.equal(err.length, 1);
     assert.match(err[0], /a person should look at it/);
+    assert.ok(JSON.parse(err[0]).alert);
     assert.deepEqual(r.list(), ['GET /broadcasts'], 'never sent again, never rebuilt');
     assert.equal(e.LEDGER.state.week('2026-W51').status, status);
     assert.equal((await sendLatest({ env: e, now: new Date(NOW + 3600_000), fetch: r.f })).already, '2026-W51');
@@ -635,24 +731,171 @@ test('sending: the status is read again right before the send, and only a draft 
   assert.equal(w.draft, 'b-1');
 });
 
-test('sending: a failed try gives its claim back; a live claim is busy for 15 minutes; four tries at most', async () => {
+test('sending: a failed try gives its claim back, and is tried again every hour until the issue is too old; the give-up is reported once (gaveup.mjs)', async () => {
   const site = pages([ISSUE]);
   const e = env();
   const bad = broadcasts(site, { failCreate: [422, { name: 'validation_error', message: 'The domain is not verified' }] });
-  const at = (h, m = 17) => new Date(`2026-12-16T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
-  await assert.rejects(sendLatest({ env: e, now: at(13), fetch: bad.f }), /create: Resend 422 validation_error/);
+  const day = (d, h = 13) => new Date(`2026-12-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:17:00Z`);
+  await assert.rejects(sendLatest({ env: e, now: day(16), fetch: bad.f }), /create: Resend 422 validation_error/);
   assert.equal(e.LEDGER.state.week('2026-W51').claim, null);
-  for (const h of [14, 15, 16]) await assert.rejects(sendLatest({ env: e, now: at(h), fetch: bad.f }));
-  assert.deepEqual(await sendLatest({ env: e, now: at(17), fetch: bad.f }), { gaveUp: '2026-W51', tries: 4 });
-  assert.equal(bad.calls.filter((c) => c.method === 'POST').length, 4);
-  // a run that died holding its claim: the next run within 15 minutes is busy, and one after that goes on
-  const e2 = env();
-  e2.LEDGER.state.claim('2026-W51', at(14, 0).getTime());
+  // no cap on tries: the fifth, and the hundredth, still try
+  for (let h = 14; h < 22; h++) await assert.rejects(sendLatest({ env: e, now: day(16, h), fetch: bad.f }));
+  assert.equal(e.LEDGER.state.week('2026-W51').tries, 9);
+  await assert.rejects(sendLatest({ env: e, now: day(28, 23), fetch: bad.f }), /create/, 'the last day of the window still tries');
+  assert.equal(bad.calls.filter((c) => c.method === 'POST').length, 10);
+  // past the window (the issue is dated 2026-12-15; 14 days): given up, said once in the error log, with an alert
+  const { value: gaveUp, err } = await quiet(() => sendLatest({ env: e, now: day(30), fetch: bad.f }));
+  assert.deepEqual(gaveUp, { gaveUp: '2026-W51', tries: 10 });
+  assert.equal(err.length, 1);
+  assert.match(JSON.parse(err[0]).alert, /gave up on 2026-W51 after 10 failed tries.*raise NEWSLETTER_MAX_AGE_DAYS/);
+  const { value: after, err: quietAfter } = await quiet(() => sendLatest({ env: e, now: day(30, 14), fetch: bad.f }));
+  assert.deepEqual(after, { skipped: 'too old to send', week: '2026-W51' });
+  assert.equal(quietAfter.length, 0, 'once');
+  assert.equal(bad.calls.filter((c) => c.method === 'POST').length, 10, 'nothing more tried');
+  // the documented way to try again: a wider window; the issue goes on the next run
   const good = broadcasts(site);
-  assert.deepEqual(await sendLatest({ env: e2, now: at(14, 14), fetch: good.f }), { busy: '2026-W51' });
+  assert.equal((await sendLatest({ env: { ...e, NEWSLETTER_MAX_AGE_DAYS: '30' }, now: day(30, 15), fetch: good.f })).sent, 'b-1');
+  assert.equal(e.LEDGER.state.week('2026-W51').lapsed, undefined);
+  // an issue that was never tried and is simply old (the list opened late) is skipped quietly
+  const { value: old, err: none } = await quiet(() => sendLatest({ env: env(), now: day(30), fetch: broadcasts(site).f }));
+  assert.deepEqual(old, { skipped: 'too old to send', week: '2026-W51' });
+  assert.equal(none.length, 0);
+});
+
+test('the cron: each failed run goes to the error log with an alert, and the run after Resend comes back sends (gaveup.mjs)', async () => {
+  const e = env();
+  const ok = broadcasts(pages([ISSUE]));
+  const down = async (url, init) => (new URL(String(url)).hostname === 'api.resend.com' ? new Response('{"name":"internal_server_error"}', { status: 503 }) : ok.f(url, init));
+  const realFetch = globalThis.fetch;
+  let out, err;
+  try {
+    ({ out, err } = await quiet(async () => {
+      for (let h = 0; h < 6; h++) {
+        globalThis.fetch = h < 4 ? down : ok.f; // Resend back after four hours
+        await worker.scheduled({ scheduledTime: Date.parse('2026-12-16T10:17:00Z') + h * 3600e3 }, e, { waitUntil() {} });
+      }
+    }));
+  } finally { globalThis.fetch = realFetch; }
+  assert.equal(err.length, 4);
+  for (const l of err) {
+    const j = JSON.parse(l);
+    assert.equal(j.step, 'send');
+    assert.match(j.error, /list: Resend 503/);
+    assert.match(j.alert, /the next hourly run tries again/);
+  }
+  assert.deepEqual(ok.sends, ['b-1']);
+  assert.equal(JSON.parse(out.at(-2)).sent, 'b-1');
+  assert.equal(JSON.parse(out.at(-1)).already, '2026-W51');
+  assert.equal(e.LEDGER.state.week('2026-W51').tries, 5);
+});
+
+test('sending: the claim is timed by the ledger’s clock and lasts 20 minutes; a run that died holding it is busy until then', async () => {
+  assert.ok(LEASE_MS >= 20 * 60_000);
+  const site = pages([ISSUE]);
+  const e2 = env();
+  const T = Date.parse('2026-12-16T14:00:00Z');
+  e2.LEDGER.setTime(T);
+  e2.LEDGER.state.claim('2026-W51');
+  const good = broadcasts(site);
+  // the cron's own time (`now`) doesn't time the claim: a run an hour "later" by its event, but 19 minutes on by the
+  // ledger's clock, is busy
+  e2.LEDGER.setTime(T + 19 * 60_000);
+  assert.deepEqual(await sendLatest({ env: e2, now: new Date(T + 3600_000), fetch: good.f }), { busy: '2026-W51' });
   assert.equal(good.calls.length, 0);
-  assert.equal((await sendLatest({ env: e2, now: new Date(at(14, 0).getTime() + LEASE_MS), fetch: good.f })).sent, 'b-1');
+  e2.LEDGER.setTime(T + LEASE_MS);
+  assert.equal((await sendLatest({ env: e2, now: new Date(T), fetch: good.f })).sent, 'b-1');
   assert.equal(e2.LEDGER.state.week('2026-W51').tries, 2);
+});
+
+test('sending: a run delivered late, or one that outlives its claim, sends nothing: its claim is fenced at every step (outlived.mjs)', async () => {
+  const T = Date.parse('2026-12-16T14:17:00Z');
+  const site = pages([ISSUE]);
+  // A cron event for 14:17 delivered at 15:07: the claim is timed when it's taken (15:07), so the 16:17 run is busy
+  // while A works, where it used to send a second time
+  {
+    const e = env();
+    let go, stalled = false;
+    const gate = new Promise((ok) => { go = ok; });
+    const r = broadcasts(site);
+    const f = async (url, init = {}) => {
+      if ((init.method || 'GET') === 'POST' && new URL(String(url)).pathname === '/broadcasts' && !stalled) { stalled = true; await gate; }
+      return r.f(url, init);
+    };
+    e.LEDGER.setTime(T + 50 * 60_000);
+    const a = sendLatest({ env: e, now: new Date(T), fetch: f });
+    while (!stalled) await sleep(1);
+    e.LEDGER.setTime(T + 60 * 60_000);
+    assert.deepEqual(await sendLatest({ env: e, now: new Date(T + 3600_000), fetch: r.f }), { busy: '2026-W51' });
+    go();
+    assert.equal((await a).sent, 'b-1');
+    assert.deepEqual(r.sends, ['b-1']);
+  }
+  // A stalls past its lease while creating its draft; B claims, and sends. A's draft is then refused by the ledger
+  // (noteDraft), deleted, and never sent
+  {
+    const e = env();
+    let go, stalled = false;
+    const gate = new Promise((ok) => { go = ok; });
+    const r = broadcasts(site);
+    const f = async (url, init = {}) => {
+      if ((init.method || 'GET') === 'POST' && new URL(String(url)).pathname === '/broadcasts' && !stalled) { stalled = true; await gate; }
+      return r.f(url, init);
+    };
+    e.LEDGER.setTime(T);
+    const a = quiet(() => sendLatest({ env: e, now: new Date(T), fetch: f }));
+    while (!stalled) await sleep(1);
+    e.LEDGER.setTime(T + LEASE_MS + 60_000);
+    assert.equal((await sendLatest({ env: e, now: new Date(T + 3600_000), fetch: r.f })).sent, 'b-1');
+    go();
+    const { value, err } = await a;
+    assert.deepEqual(value, { outlived: '2026-W51' });
+    assert.match(JSON.parse(err[0]).alert, /outlived its claim/);
+    assert.deepEqual(r.sends, ['b-1'], 'one broadcast sent');
+    assert.deepEqual(r.all.map((b) => b.id), ['b-1'], 'A’s draft deleted');
+    assert.equal(e.LEDGER.state.week('2026-W51').status, 'sent');
+  }
+  // A's draft is made and read, then A stalls; its claim passes to another run before A would send: held() says no
+  {
+    const e = env();
+    let go, stalled = false;
+    const gate = new Promise((ok) => { go = ok; });
+    const r = broadcasts(site);
+    const f = async (url, init = {}) => {
+      const res = await r.f(url, init);
+      if ((init.method || 'GET') === 'GET' && /^\/broadcasts\/[^/]+$/.test(new URL(String(url)).pathname) && !stalled) { stalled = true; await gate; }
+      return res;
+    };
+    e.LEDGER.setTime(T);
+    const a = quiet(() => sendLatest({ env: e, now: new Date(T), fetch: f }));
+    while (!stalled) await sleep(1);
+    e.LEDGER.setTime(T + LEASE_MS);
+    assert.equal(e.LEDGER.state.claim('2026-W51').state, 'claimed', 'another run takes the claim');
+    go();
+    assert.deepEqual((await a).value, { outlived: '2026-W51' });
+    assert.ok(!r.calls.some((c) => c.path.endsWith('/send')), 'nothing sent');
+    assert.equal(r.all.length, 0, 'its draft deleted');
+  }
+  // the same, with no other run yet: the lease ran out, so it isn't held; the claim is given back for the next run
+  {
+    const e = env();
+    let go, stalled = false;
+    const gate = new Promise((ok) => { go = ok; });
+    const r = broadcasts(site);
+    const f = async (url, init = {}) => {
+      const res = await r.f(url, init);
+      if ((init.method || 'GET') === 'GET' && /^\/broadcasts\/[^/]+$/.test(new URL(String(url)).pathname) && !stalled) { stalled = true; await gate; }
+      return res;
+    };
+    e.LEDGER.setTime(T);
+    const a = quiet(() => sendLatest({ env: e, now: new Date(T), fetch: f }));
+    while (!stalled) await sleep(1);
+    e.LEDGER.setTime(T + LEASE_MS);
+    go();
+    assert.deepEqual((await a).value, { outlived: '2026-W51' });
+    assert.ok(!r.calls.some((c) => c.path.endsWith('/send')));
+    assert.equal(e.LEDGER.state.week('2026-W51').claim, null);
+    assert.equal((await sendLatest({ env: e, now: new Date(T + 3600_000), fetch: r.f })).sent, 'b-2');
+  }
 });
 
 test('sending: only the newest issue goes, an older one never after a newer one, and an old one not at all', async () => {
@@ -669,6 +912,96 @@ test('sending: only the newest issue goes, an older one never after a newer one,
   // an issue dated more than NEWSLETTER_MAX_AGE_DAYS ago isn't sent
   assert.deepEqual(await sendLatest({ env: env(), now: new Date('2027-01-05T10:17:00Z'), fetch: broadcasts(pages([ISSUE])).f }), { skipped: 'too old to send', week: '2026-W51' });
   assert.equal((await sendLatest({ env: env({ NEWSLETTER_MAX_AGE_DAYS: '30' }), now: new Date('2027-01-05T10:17:00Z'), fetch: broadcasts(pages([ISSUE])).f })).sent, 'b-1');
+});
+
+test('sending: NEWSLETTER_FIRST_WEEK opens the list after an issue without sending it, for good; a malformed one stops every send (maxage.mjs)', async () => {
+  const e = env({ NEWSLETTER_FIRST_WEEK: '2026-W52' });
+  const r = broadcasts(pages([ISSUE]));
+  assert.deepEqual(await sendLatest({ env: e, now: new Date(NOW), fetch: r.f }), { skipped: 'before NEWSLETTER_FIRST_WEEK', week: '2026-W51', first: '2026-W52' });
+  assert.equal(r.calls.length, 0);
+  assert.deepEqual(keys(e, 'week:'), []);
+  // days later, whatever NEWSLETTER_MAX_AGE_DAYS says, W51 never goes; W52, once published, does
+  assert.equal((await sendLatest({ env: { ...e, NEWSLETTER_MAX_AGE_DAYS: '30' }, now: new Date('2026-12-20T10:17:00Z'), fetch: r.f })).skipped, 'before NEWSLETTER_FIRST_WEEK');
+  assert.deepEqual(r.sends, []);
+  const next = broadcasts(pages([ISSUE, W52]));
+  assert.deepEqual(await sendLatest({ env: e, now: new Date('2026-12-22T20:17:00Z'), fetch: next.f }), { sent: 'b-1', week: '2026-W52', status: 'sent' });
+  // anything but a week stops the send before the site is read, and says so
+  for (const bad of ['W52', '2026-52', '2026-W5', 'next']) {
+    const w = broadcasts(pages([ISSUE]));
+    const { value, err } = await quiet(() => sendLatest({ env: env({ NEWSLETTER_FIRST_WEEK: bad }), now: new Date(NOW), fetch: w.f }));
+    assert.deepEqual(value, { refused: 'NEWSLETTER_FIRST_WEEK is not a week' }, bad);
+    assert.equal(w.pages.length + w.calls.length, 0);
+    assert.match(JSON.parse(err[0]).alert, /NEWSLETTER_FIRST_WEEK/);
+  }
+  // the README no longer opens the list with a one-day window (a skip for age isn't recorded); wrangler.toml has the var
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(!/NEWSLETTER_MAX_AGE_DAYS = "1"/.test(readme));
+  assert.match(readme, /NEWSLETTER_FIRST_WEEK/);
+  assert.match(readFileSync(join(ROOT, 'email/wrangler.toml'), 'utf8'), /^NEWSLETTER_FIRST_WEEK = ""$/m);
+});
+
+test('sending: only this segment’s broadcasts count, and only the Worker’s own drafts are deleted (handmade.mjs)', async () => {
+  const name = 'Commons Wire 2026-W51: test to me';
+  const go = async (existing) => {
+    const e = env();
+    const r = broadcasts(pages([ISSUE]), { existing });
+    const { value, err } = await quiet(() => sendLatest({ env: e, now: new Date(NOW), fetch: r.f }));
+    return { e, r, value, err };
+  };
+  // (a) a test sent to another segment, named for the week (even with the marker): not this list's send
+  for (const n of [name, `Commons Wire 2026-W51 ${AUTO}: copy`]) {
+    const a = await go([{ id: 'test-1', name: n, segment_id: 'seg-test', status: 'sent' }]);
+    assert.equal(a.value.sent, 'b-1', n);
+    assert.deepEqual(a.r.sends, ['b-1']);
+  }
+  // (b) drafts made by hand, in another segment or this one, are left alone
+  const b = await go([{ id: 'mine', name: 'Commons Wire 2026-W51: for the partner list', segment_id: 'seg-partners', status: 'draft' }, { id: 'mine-2', name: 'Commons Wire 2026-W51: a draft of my own', status: 'draft' }]);
+  assert.equal(b.value.sent, 'b-1');
+  assert.ok(!b.r.calls.some((c) => c.method === 'DELETE'));
+  assert.ok(b.r.all.some((x) => x.id === 'mine') && b.r.all.some((x) => x.id === 'mine-2'));
+  // (c) one canceled by hand, in another segment or (without the marker) in this one, doesn't stop the week
+  const c = await go([{ id: 'x', name: 'Commons Wire 2026-W51: try', segment_id: 'seg-test', status: 'canceled' }, { id: 'y', name: 'Commons Wire 2026-W51: try', status: 'canceled' }]);
+  assert.equal(c.value.sent, 'b-1');
+  assert.equal(c.err.length, 0);
+  // one sent by hand to this segment, named for the week, reached the list: it counts, and nothing more goes
+  const d = await go([{ id: 'by-hand', name: 'Commons Wire 2026-W51: Who keeps the pool', status: 'sent' }]);
+  assert.deepEqual(d.value, { alreadyLeft: 'by-hand', week: '2026-W51', status: 'sent' });
+  assert.deepEqual(d.r.sends, []);
+  // the segment by its older name (audience_id) is read the same way
+  const f = await go([{ id: 'old-api', name: `Commons Wire 2026-W51 ${AUTO}: x`, segment_id: undefined, audience_id: 'seg-other', status: 'sent' }]);
+  assert.equal(f.value.sent, 'b-1');
+  const g = await go([{ id: 'old-api', name: `Commons Wire 2026-W51 ${AUTO}: x`, segment_id: undefined, audience_id: 'seg-1', status: 'sent' }]);
+  assert.equal(g.value.alreadyLeft, 'old-api');
+  // a draft the ledger noted is the Worker's own, whatever its name: deleted
+  const e = env();
+  e.LEDGER.state.release('2026-W51', e.LEDGER.state.claim('2026-W51').at);
+  e.LEDGER.storage.put('week:2026-W51', { ...e.LEDGER.storage.get('week:2026-W51'), draft: 'noted' });
+  const r = broadcasts(pages([ISSUE]), { existing: [{ id: 'noted', name: 'Commons Wire 2026-W51: made before the marker', status: 'draft' }] });
+  assert.equal((await sendLatest({ env: e, now: new Date(NOW), fetch: r.f })).sent, 'b-1');
+  assert.deepEqual(r.list().slice(0, 2), ['GET /broadcasts', 'DELETE /broadcasts/noted']);
+  // the name: the marker, the week, the title, at most 70 characters
+  assert.equal(broadcastName('2026-W51', 'Who\nkeeps  the pool'), `Commons Wire 2026-W51 ${AUTO}: Who keeps the pool`);
+  assert.equal(broadcastName('2026-W51', 'x'.repeat(100)).length, 70);
+});
+
+test('sending: the broadcast list is read no further back than the issue’s date, not the whole account (misc: the 2,000 cap)', async () => {
+  // 2,500 older broadcasts of other lists: the first page ends before the issue's date, so it's the only one read
+  const old = Array.from({ length: 2500 }, (_, i) => ({ id: `o-${i}`, name: `autonomist ${i}`, segment_id: 'seg-other', status: 'sent', created_at: '2026-11-01 09:00:00.123456+00' }));
+  const r = broadcasts(pages([ISSUE]), { existing: old });
+  assert.equal((await sendLatest({ env: env(), now: new Date(NOW), fetch: r.f })).sent, 'b-1');
+  assert.equal(r.calls.filter((c) => c.path === '/broadcasts' && c.method === 'GET').length, 1);
+  // this week's, on the third page, under 250 newer ones from this week: read on until it's found
+  const recent = Array.from({ length: 250 }, (_, i) => ({ id: `n-${i}`, name: `autonomist ${i}`, segment_id: 'seg-other', status: 'sent', created_at: '2026-12-16 09:00:00+00' }));
+  const r2 = broadcasts(pages([ISSUE]), { existing: [...old.slice(0, 5), { id: 'ours', name: `Commons Wire 2026-W51 ${AUTO}: x`, status: 'sent', created_at: '2026-12-15 20:00:00+00' }, ...recent] });
+  assert.deepEqual(await sendLatest({ env: env(), now: new Date(NOW), fetch: r2.f }), { alreadyLeft: 'ours', week: '2026-W51', status: 'sent' });
+  assert.equal(r2.calls.filter((c) => c.path === '/broadcasts').length, 3);
+  // a created_at that can't be read stops nothing: the list is read on, and more than 2,000 fails closed
+  const unread = Array.from({ length: 2100 }, (_, i) => ({ id: `u-${i}`, name: `x ${i}`, segment_id: 'seg-other', status: 'sent', created_at: 'yesterday' }));
+  const r3 = broadcasts(pages([ISSUE]), { existing: unread });
+  const e3 = env();
+  await assert.rejects(sendLatest({ env: e3, now: new Date(NOW), fetch: r3.f }), /more than 2000 broadcasts/);
+  assert.deepEqual(r3.sends, []);
+  assert.equal(e3.LEDGER.state.week('2026-W51').claim, null, 'the claim given back');
 });
 
 test('the cron tidies the ledger and sends through sendLatest, and logs no address', async () => {
@@ -693,6 +1026,7 @@ test('the cron tidies the ledger and sends through sendLatest, and logs no addre
   assert.equal(JSON.parse(logged[1]).week, '2026-W51');
   assert.ok(logged.every((l) => !/@/.test(l)));
   assert.equal(scrub('Resend 422: from wire@example.org is not verified'), 'Resend 422: from [address] is not verified');
+  assert.equal(scrub('GET /contacts/a%40b.org?x=1 failed'), 'GET /contacts/[address]?x=1 failed', 'URL-encoded too');
   // the cleanup runs even while the list isn't open, and the send then does nothing
   const closed = env({ RESEND_API_KEY: '' });
   closed.LEDGER.state.admit({ day: '2026-12-13', visitor: 'v', inbox: 'i', siteCap: 9, visitorCap: 9, tokenHash: 'h', sealed: {}, expires: old });
@@ -706,28 +1040,94 @@ test('the cron tidies the ledger and sends through sendLatest, and logs no addre
 test('the ledger: admit checks the site, then the visitor, then the inbox, and counts in one step', () => {
   const s = ledger().state;
   const a = (o) => s.admit({ day: 'd', visitor: 'v', inbox: 'i', siteCap: 2, visitorCap: 3, tokenHash: `h-${Math.random()}`, sealed: {}, expires: 1, ...o });
-  assert.deepEqual(a({}), { send: true });
+  assert.deepEqual(a({}), { send: true, attempt: 1 });
   assert.deepEqual(a({}), { asked: true }, 'one per inbox; the visitor is counted');
-  assert.deepEqual(a({ inbox: 'j' }), { send: true });
+  assert.deepEqual(a({ inbox: 'j' }), { send: true, attempt: 1 });
   assert.deepEqual(a({ inbox: 'k' }), { cap: 'site' });
-  assert.deepEqual(a({ inbox: 'k', day: 'e' }), { send: true }, 'a new day');
-  for (const inbox of ['l', 'm']) assert.deepEqual(a({ inbox, day: 'e', siteCap: 9 }), { send: true });
+  assert.deepEqual(a({ inbox: 'k', day: 'e' }), { send: true, attempt: 1 }, 'a new day');
+  for (const inbox of ['l', 'm']) assert.deepEqual(a({ inbox, day: 'e', siteCap: 9 }), { send: true, attempt: 1 });
   assert.deepEqual(a({ inbox: 'n', day: 'e', siteCap: 9 }), { cap: 'visitor' }, 'three from this visitor today');
   assert.equal(s.kv.get('count:e:site'), 3, 'a visitor over its limit spends none of the site’s');
 });
 
-test('the ledger: claims, and a run that outlived its claim doesn’t free a newer run’s', () => {
+test('the ledger: a refusal undoes its own attempt only (the mark, the site’s count, the pending address), and the next attempt is numbered on', () => {
   const s = ledger().state;
-  assert.equal(s.claim('2026-W51', 0).state, 'claimed');
-  assert.equal(s.claim('2026-W51', LEASE_MS - 1).state, 'busy');
-  const newer = s.claim('2026-W51', LEASE_MS);
-  assert.deepEqual(newer, { state: 'claimed', tries: 2, at: LEASE_MS });
+  const a = (o) => s.admit({ day: 'd', visitor: 'v', inbox: 'i', siteCap: 9, visitorCap: 9, sealed: {}, expires: 1, ...o });
+  assert.deepEqual(a({ tokenHash: 'h1' }), { send: true, attempt: 1 });
+  assert.equal(s.refused({ day: 'd', inbox: 'i', tokenHash: 'h1', attempt: 1 }), true);
+  assert.equal(s.kv.get('count:d:i:i'), -1);
+  assert.equal(s.kv.get('count:d:site'), 0);
+  assert.equal(s.kv.get('pending:h1'), undefined);
+  assert.equal(s.refused({ day: 'd', inbox: 'i', tokenHash: 'h1', attempt: 1 }), false, 'twice gives back nothing more');
+  assert.equal(s.kv.get('count:d:site'), 0);
+  assert.deepEqual(a({ tokenHash: 'h2' }), { send: true, attempt: 2 });
+  assert.equal(s.refused({ day: 'd', inbox: 'i', tokenHash: 'h-stale', attempt: 1 }), false, 'a stale refusal leaves the live attempt marked');
+  assert.equal(s.kv.get('count:d:i:i'), 2);
+  assert.equal(s.kv.get('count:d:site'), 1);
+  assert.deepEqual(a({ tokenHash: 'h3' }), { asked: true });
+  assert.equal(s.kv.get('count:d:v:v'), 3, 'every attempt counts against the visitor');
+});
+
+test('the ledger: one Confirm press takes a pending confirmation at a time; a failed press gives it back; a stuck one lapses', () => {
+  const s = ledger().state;
+  s.admit({ day: 'd', visitor: 'v', inbox: 'i', siteCap: 9, visitorCap: 9, tokenHash: 'h', sealed: { iv: 'x', data: 'y' }, expires: 10_000_000 });
+  const first = s.take('h', 1000);
+  assert.deepEqual(first, { sealed: { iv: 'x', data: 'y' }, at: 1000 });
+  assert.deepEqual(s.take('h', 1001), { busy: true });
+  assert.equal(s.putBack('h', 999), false, 'only the press that took it');
+  assert.equal(s.putBack('h', 1000), true);
+  assert.deepEqual(s.take('h', 2000), { sealed: { iv: 'x', data: 'y' }, at: 2000 });
+  assert.deepEqual(s.take('h', 2000 + TAKE_MS - 1), { busy: true });
+  assert.equal(s.take('h', 2000 + TAKE_MS).at, 2000 + TAKE_MS, 'a press that died lets go after TAKE_MS');
+  assert.equal(s.take('h', 10_000_000), null, 'expired');
+  assert.equal(s.kv.get('pending:h'), undefined);
+  assert.equal(s.take('nothing', 0), null);
+});
+
+test('the ledger: claims are timed by its own clock; noteDraft, record and held need the claim; a run that outlived its claim doesn’t free a newer run’s', () => {
+  const l = ledger();
+  const s = l.state;
+  l.setTime(0);
+  assert.deepEqual(s.claim('2026-W51'), { state: 'claimed', tries: 1, at: 0 });
+  assert.equal(s.noteDraft('2026-W51', 0, 'd-1'), true);
+  l.setTime(LEASE_MS - 1);
+  assert.equal(s.claim('2026-W51').state, 'busy');
+  assert.equal(s.held('2026-W51', 0), true);
+  l.setTime(LEASE_MS);
+  assert.equal(s.held('2026-W51', 0), false, 'a lease that has run out isn’t held, even before another run claims');
+  const newer = s.claim('2026-W51');
+  assert.deepEqual(newer, { state: 'claimed', tries: 2, at: LEASE_MS, draft: 'd-1' }, 'the noted draft is handed on');
   assert.equal(s.release('2026-W51', 0), false, 'the old run lets go of nothing');
+  assert.equal(s.noteDraft('2026-W51', 0, 'd-old'), false);
+  assert.equal(s.record('2026-W51', 0, 'sent', 'd-old'), false);
+  assert.equal(s.held('2026-W51', 0), false);
   assert.equal(s.week('2026-W51').claim, LEASE_MS);
+  assert.equal(s.week('2026-W51').draft, 'd-1');
+  assert.equal(s.held('2026-W51', LEASE_MS), true);
   assert.equal(s.release('2026-W51', LEASE_MS), true);
-  s.record('2026-W52', 'sent', 'b-52', 1);
-  assert.deepEqual(s.claim('2026-W51', 2 * LEASE_MS), { state: 'newer', newest: '2026-W52' });
-  assert.deepEqual(s.claim('2026-W52', 2 * LEASE_MS), { state: 'sent', status: 'sent' });
+  l.setTime(2 * LEASE_MS);
+  const w52 = s.claim('2026-W52');
+  assert.equal(s.record('2026-W52', w52.at, 'sent', 'b-52'), true);
+  assert.equal(s.record('2026-W52', w52.at, 'sent', 'b-52'), false, 'once');
+  assert.deepEqual(s.claim('2026-W51'), { state: 'newer', newest: '2026-W52' });
+  assert.deepEqual(s.claim('2026-W52'), { state: 'sent', status: 'sent' });
+  assert.equal(s.week('2026-W52').done, 2 * LEASE_MS);
+});
+
+test('the ledger: a week that lapsed after failed tries is reported once, not while a run holds it, and a new claim clears it', () => {
+  const l = ledger();
+  const s = l.state;
+  l.setTime(0);
+  assert.equal(s.lapse('2026-W51'), null, 'never tried');
+  const c = s.claim('2026-W51');
+  assert.equal(s.lapse('2026-W51'), null, 'a run holds it');
+  s.release('2026-W51', c.at);
+  assert.deepEqual(s.lapse('2026-W51'), { tries: 1 });
+  assert.equal(s.lapse('2026-W51'), null, 'once');
+  const again = s.claim('2026-W51');
+  assert.equal(s.week('2026-W51').lapsed, undefined);
+  s.record('2026-W51', again.at, 'sent', 'b');
+  assert.equal(s.lapse('2026-W51'), null, 'sent');
 });
 
 test('the ledger: cleanup removes expired confirmations and counters from before yesterday, and keeps the rest', () => {
@@ -737,7 +1137,7 @@ test('the ledger: cleanup removes expired confirmations and counters from before
   for (const [day, h, expires] of [['2026-12-14', 'old', now - 1], ['2026-12-15', 'yday', now + 1], ['2026-12-16', 'today', now + 2]]) {
     s.admit({ day, visitor: 'v', inbox: `i-${h}`, siteCap: 9, visitorCap: 9, tokenHash: h, sealed: {}, expires });
   }
-  s.record('2026-W40', 'sent', 'b', 0);
+  s.record('2026-W40', s.claim('2026-W40').at, 'sent', 'b');
   assert.deepEqual(s.cleanup(now), { pending: 1, counts: 3 });
   assert.deepEqual(keys(e, 'pending:').sort(), ['pending:today', 'pending:yday']);
   assert.ok(keys(e, 'count:').every((k) => !k.startsWith('count:2026-12-14')));
@@ -802,6 +1202,36 @@ test('routes: closed without config, open with it; POSTs only from the site, to 
   }
   assert.match(CSP, /script-src 'self';/);
   assert.ok(!/unsafe-inline|unsafe-eval/.test(CSP));
+});
+
+test('routes: POSTs over the visitor’s rate are refused (429) before the body is read, anything is sealed or the ledger is called', async () => {
+  const touched = [];
+  const watched = new Proxy({}, { get: (_, name) => async () => { touched.push(name); throw new Error('the ledger was called'); } });
+  const keysSeen = [];
+  let allow = 2;
+  const API_LIMIT = { limit: async ({ key }) => { keysSeen.push(key); return { success: allow-- > 0 }; } };
+  const open = { LEDGER: { idFromName: () => 'id', get: () => watched }, ASSETS: assets, IP_SALT: 'salt', PUBLIC_ORIGIN: O, RESEND_API_KEY: 'k', RESEND_SEGMENT_ID: 's', NEWSLETTER_FROM: 'a <a@b.org>', API_LIMIT };
+  const ip = { 'CF-Connecting-IP': '2001:db8:1:2:3:4:5:6' };
+  // within the rate: on to the honeypot (no ledger call) and the JSON check
+  assert.equal((await post(open, '/api/subscribe', { email: 'a@b.org', website: 'x' }, { headers: ip })).status, 200);
+  assert.equal((await post(open, '/api/confirm', 'not json', { headers: ip })).status, 400);
+  // over it: refused, both routes, and the ledger is never reached
+  for (const path of ['/api/subscribe', '/api/confirm']) {
+    const res = await post(open, path, path === '/api/subscribe' ? { email: 'a@b.org' } : { token: 'A'.repeat(43) }, { headers: ip });
+    assert.equal(res.status, 429, path);
+    assert.match((await res.json()).error, /Too many requests/);
+    assert.equal(res.headers.get('Content-Security-Policy'), CSP);
+  }
+  assert.deepEqual(touched, []);
+  // keyed by the visitor's HMAC (the /64 for IPv6), never the address
+  assert.equal(new Set(keysSeen).size, 1);
+  assert.ok(/^[0-9a-f]{32}$/.test(keysSeen[0]) && !keysSeen[0].includes('2001'));
+  // GET /api/status isn't limited
+  assert.equal((await call(open, '/api/status')).status, 200);
+  assert.equal(keysSeen.length, 4);
+  // and the binding is in wrangler.toml
+  const wrangler = readFileSync(join(ROOT, 'email/wrangler.toml'), 'utf8');
+  assert.match(wrangler, /\[\[ratelimits\]\]\nname = "API_LIMIT"\nnamespace_id = "\d+"\nsimple = \{ limit = \d+, period = 60 \}/);
 });
 
 test('routes: a body over the limit is refused (413), by its Content-Length before it’s read, or as it streams; an error inside still answers with the headers (500)', async () => {
