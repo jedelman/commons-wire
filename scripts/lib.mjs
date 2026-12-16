@@ -481,3 +481,31 @@ export const ALLOWED_PREFIXES = [
 ];
 export const allowedLink = (u, itemUrls) => itemUrls.includes(u) || ALLOWED_PREFIXES.some((p) => u === p.slice(0, -1) || u.startsWith(p));
 export const SITE = 'https://jedelman.github.io/commons-wire/';
+
+// ── citations: the works an item cites, read through OpenAlex (https://docs.openalex.org/), an open index of research
+// whose robots.txt allows every agent. Its API gives a work's title, authors, references and, for many works, its
+// abstract (as an inverted index: each word with its positions).
+
+/** OpenAlex's API address for a work, from a DOI, a doi.org link, an arXiv abstract page or an OpenAlex id; or null. */
+export function openAlexUrl(ref) {
+  const r = String(ref || '').trim();
+  let m;
+  if ((m = r.match(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:)?(10\.\d{4,9}\/\S+)$/i))) return `https://api.openalex.org/works/doi:${m[1]}`;
+  if ((m = r.match(/^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?\/?$/i))) return `https://api.openalex.org/works/doi:10.48550/arXiv.${m[1]}`;
+  if ((m = r.match(/^(?:https?:\/\/(?:api\.)?openalex\.org\/(?:works\/)?)?(W\d+)$/i))) return `https://api.openalex.org/works/${m[1].toUpperCase()}`;
+  if (/^https:\/\/api\.openalex\.org\/works\//.test(r)) return r;
+  return null;
+}
+export const isOpenAlex = (url) => hostOf(url) === 'api.openalex.org';
+
+/** An OpenAlex work as plain text: its title, then its abstract rebuilt from the inverted index ('' if neither). */
+export function openAlexText(data) {
+  const w = data && Array.isArray(data.results) ? data.results[0] : data;
+  if (!w || typeof w !== 'object') return '';
+  const words = [];
+  for (const [word, at] of Object.entries(w.abstract_inverted_index || {})) {
+    for (const p of Array.isArray(at) ? at : []) if (Number.isInteger(p) && p >= 0 && p < 50_000) words[p] = word;
+  }
+  const abstract = words.filter((x) => x !== undefined).join(' ');
+  return [w.title || w.display_name || '', abstract].filter(Boolean).join('. ');
+}

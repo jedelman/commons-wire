@@ -65,13 +65,16 @@ npm test                                 # the scripts' and the email Worker's t
 (the seven days before its date, through its date); that every quotation is verbatim in its item's text (after
 whitespace and entity normalisation), fetched only where robots.txt and Content-Signal allow on every redirect hop;
 that quotes come from at least three items, each followed by a link to its item; that every figure in the body is in
-the text of an item the issue quotes (dates and week numbers excepted); and that there are no @handles and no links
-but the items, Power Explained and this repo's pages. A passing issue is recorded in `issues/verified.json`, so an old
+the text of an item the issue quotes (dates and week numbers excepted); that each checked citation's claim is verbatim
+in its item's text, and each quote of a cited work is verbatim in that work's text (usually its abstract in OpenAlex,
+an open index of research) and linked to it; and that there are no @handles and no links but the items, the cited
+works, Power Explained and this repo's pages. A passing issue is recorded in `issues/verified.json`, so an old
 issue doesn't fail when a feed moves on; `--recheck` fetches everything again. Fetched pages are cached in `.cache/`
 (not committed); `--fresh` skips the cache.
 
 `scripts/read.mjs` is how the routine reads: a feed's items (`--feed`), a page's text (`--text`), a page's links
-(`--links`), and a site's feed (`--discover`), each only where `--can` allows.
+(`--links`), and a site's feed (`--discover`), each only where `--can` allows; and, from OpenAlex, the works an item
+cites (`--refs`) and a cited work's abstract (`--work`).
 
 The scripts port Jason's own code: the research watch in
 [jedelman/jason-edelman.org](https://github.com/jedelman/jason-edelman.org) (`research-watch/`) and autonomist's

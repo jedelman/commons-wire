@@ -5,6 +5,9 @@
 //   node scripts/read.mjs --feed <feed-url> [--since YYYY-MM-DD]   a feed's items: date, title, link, abstract
 //   node scripts/read.mjs --text <url>                             a page's text (or a feed's, or a PDF's), to quote from
 //   node scripts/read.mjs --links <url>                            the links a page carries; research-looking ones marked *
+//   node scripts/read.mjs --work <doi|arXiv page|title words>      a cited work in OpenAlex: title, authors, year, DOI,
+//                                                                  the text_url to check it at, and its abstract
+//   node scripts/read.mjs --refs <doi|arXiv page>                  the works an item cites, from OpenAlex: year, title, DOI
 //   node scripts/read.mjs --discover <url>...                      a site's feed, found the way a reader's app finds one,
 //                                                                  and whether it qualifies as a proposal
 //
@@ -16,7 +19,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Closed, fetchReadable, readCapped, decodeBody, isPdf, isXml, htmlToText, tidy, parseFeed, feedLinks, pageLinks, researchLink, hostOf, COMMON_FEED_PATHS } from './lib.mjs';
+import { Closed, fetchReadable, readCapped, decodeBody, isPdf, isXml, htmlToText, tidy, parseFeed, feedLinks, pageLinks, researchLink, hostOf, COMMON_FEED_PATHS, openAlexUrl, openAlexText } from './lib.mjs';
 
 const FEED_ACCEPT = 'application/rss+xml, application/atom+xml, application/rdf+xml;q=0.9, application/xml;q=0.8, text/xml;q=0.8, */*;q=0.1';
 const FRESH_DAYS = 90, MIN_ITEMS = 3;
@@ -125,6 +128,42 @@ async function main(args) {
       for (const l of pageLinks(decodeBody(buf, type), final)) console.log(`${researchLink(l) ? '*' : ' '} ${hostOf(l) === own ? '(own site)'.padEnd(32) : hostOf(l).padEnd(32)} ${l}`);
       return 0;
     }
+    if (flag('--work')) {
+      const ref = args.slice(args.indexOf('--work') + 1).filter((a) => !a.startsWith('--')).join(' ');
+      const api = openAlexUrl(ref);
+      const url = api || `https://api.openalex.org/works?search=${encodeURIComponent(ref)}&per_page=5`;
+      const { buf, type } = await get(url, { robots, accept: 'application/json' });
+      const data = JSON.parse(decodeBody(buf, type));
+      const works = Array.isArray(data.results) ? data.results : [data];
+      if (!works.length || !works[0]?.id) { console.log(`NONE   OpenAlex has no work for: ${ref}`); return 1; }
+      if (!api) console.log(`OpenAlex's ${works.length} best matches for "${ref}" (check the title and authors; it is a search):\n`);
+      for (const w of works) {
+        const authors = (w.authorships || []).map((a) => a.author?.display_name).filter(Boolean);
+        const id = String(w.id || '').split('/').pop();
+        const text = openAlexText(w);
+        const title = w.title || w.display_name || '';
+        console.log(`${w.publication_year || '----'}  ${title}\n  ${authors.slice(0, 8).join(', ')}${authors.length > 8 ? ', et al.' : ''}`);
+        console.log(`  url: ${w.doi || w.primary_location?.landing_page_url || w.id}\n  text_url: ${w.doi ? openAlexUrl(w.doi) : `https://api.openalex.org/works/${id}`}`);
+        console.log(text.length > title.length + 2 ? `  abstract: ${text.slice(title.length + 2)}\n` : '  abstract: none in OpenAlex; read the work itself, if --can allows it\n');
+      }
+      return 0;
+    }
+    if (flag('--refs')) {
+      const api = openAlexUrl(flag('--refs'));
+      if (!api) { console.error('--refs takes a DOI, a doi.org link, an arXiv abstract page or an OpenAlex id'); return 2; }
+      const { buf, type } = await get(`${api}${api.includes('?') ? '&' : '?'}select=id,title,referenced_works`, { robots, accept: 'application/json' });
+      const w = JSON.parse(decodeBody(buf, type));
+      const ids = (w.referenced_works || []).map((u) => String(u).split('/').pop()).filter((x) => /^W\d+$/.test(x));
+      console.log(`${w.title || api}: ${ids.length} references in OpenAlex${ids.length ? '' : ' (OpenAlex holds no reference list for it; read its own references, if --can allows)'}\n`);
+      const rows = [];
+      for (let i = 0; i < ids.length; i += 50) {
+        const r = await get(`https://api.openalex.org/works?filter=openalex:${ids.slice(i, i + 50).join('|')}&per_page=50&select=id,title,publication_year,doi`, { robots, accept: 'application/json' });
+        rows.push(...(JSON.parse(decodeBody(r.buf, r.type)).results || []));
+      }
+      rows.sort((a, b) => (b.publication_year || 0) - (a.publication_year || 0));
+      for (const r of rows) console.log(`${r.publication_year || '----'}  ${r.title || '(untitled)'}\n  ${r.doi || r.id}`);
+      return 0;
+    }
     if (args.includes('--discover')) {
       const refs = args.slice(args.indexOf('--discover') + 1).filter((a) => !a.startsWith('--'));
       let none = 0;
@@ -140,7 +179,7 @@ async function main(args) {
     console.error(e instanceof Closed ? `CLOSED ${e.message}` : `ERROR  ${e.name === 'TimeoutError' ? 'timed out' : e.message}`);
     return 1;
   }
-  console.error('usage: node scripts/read.mjs --feed <url> [--since YYYY-MM-DD] | --text <url> | --links <url> | --discover <url>...');
+  console.error('usage: node scripts/read.mjs --feed <url> [--since YYYY-MM-DD] | --text <url> | --links <url> | --work <doi|url|title> | --refs <doi|url> | --discover <url>...');
   return 2;
 }
 
