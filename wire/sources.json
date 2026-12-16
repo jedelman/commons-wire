@@ -210,7 +210,7 @@
       "status": "rejected",
       "host": "epi.org",
       "checked": "2026-12-15",
-      "notes": "Dropped with P2P Foundation and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+      "notes": "Dropped with P2P Foundation and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; Jason confirmed the rejection on 2026-12-16 (\"Okay, those are valid rejections.\")."
     },
     {
       "id": "p2p-foundation",
@@ -218,7 +218,7 @@
       "status": "rejected",
       "host": "p2pfoundation.net",
       "checked": "2026-12-15",
-      "notes": "Dropped with Economic Policy Institute and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+      "notes": "Dropped with Economic Policy Institute and cepr.net for stale feeds (newest items 2020 to 2024) or a closed robots.txt. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; Jason confirmed the rejection on 2026-12-16 (\"Okay, those are valid rejections.\")."
     },
     {
       "id": "cepr-net",
@@ -226,7 +226,7 @@
       "status": "rejected",
       "host": "cepr.net",
       "checked": "2026-12-15",
-      "notes": "Dropped with Economic Policy Institute and P2P Foundation for stale feeds (newest items 2020 to 2024) or a closed robots.txt. Not the same as cepr.org, which publishes VoxEU. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+      "notes": "Dropped with Economic Policy Institute and P2P Foundation for stale feeds (newest items 2020 to 2024) or a closed robots.txt. Not the same as cepr.org, which publishes VoxEU. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; Jason confirmed the rejection on 2026-12-16 (\"Okay, those are valid rejections.\")."
     },
     {
       "id": "cltweb",
@@ -234,7 +234,7 @@
       "status": "rejected",
       "host": "cltweb.org",
       "checked": "2026-12-15",
-      "notes": "Ten items over seven months, practice news rather than research. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; it's marked rejected here so it isn't proposed, until Jason says otherwise."
+      "notes": "Ten items over seven months, practice news rather than research. The 2026-12-15 review allowed a run to propose it again if its reading pointed there; Jason confirmed the rejection on 2026-12-16 (\"Okay, those are valid rejections.\")."
     },
     {
       "id": "openalex",
