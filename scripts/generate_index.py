@@ -3,6 +3,9 @@
 generate_index.py — Read posts/*.md, build:
   - posts/YYYY-MM-DD-slug.html  (one per post)
   - index.html                  (full listing)
+
+The daily pipeline is retired; this still rebuilds the daily archive's pages. The front page's
+"Weekly issues" list is written by scripts/render.mjs between its markers, and kept as it is found.
 """
 
 import re
@@ -12,6 +15,19 @@ from datetime import datetime
 
 ROOT = Path(__file__).parent.parent
 POSTS_DIR = ROOT / "posts"
+WEEKLY_START = "<!-- weekly-issues:start (written by scripts/render.mjs) -->"
+WEEKLY_END = "<!-- weekly-issues:end -->"
+
+
+def weekly_block():
+    """The weekly issues list on the current index.html (render.mjs writes it), kept as it is."""
+    index = ROOT / "index.html"
+    if index.exists():
+        html = index.read_text()
+        start, end = html.find(WEEKLY_START), html.find(WEEKLY_END)
+        if start >= 0 and end > start:
+            return html[start:end + len(WEEKLY_END)]
+    return WEEKLY_START + "\n    " + WEEKLY_END
 
 CATEGORY_LABELS = {
     "epistemic incompetence of centralization": "Epistemic failure",
@@ -263,7 +279,8 @@ def load_posts():
     return posts
 
 
-def render_index(posts):
+def render_index(posts, weekly=None):
+    weekly = weekly if weekly is not None else weekly_block()
     post_html = ""
     for p in posts:
         label = category_label(p["category"])
@@ -294,7 +311,7 @@ def render_index(posts):
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Commons Wire</title>
-  <meta name="description" content="Daily dispatches applying a framework to current events. Power, capture, and the commons — in the news." />
+  <meta name="description" content="A weekly read of research and economic analysis through a framework: power, capture, and the commons. Part of Power Explained." />
 {FONTS}
   <style>
 {SHARED_CSS}
@@ -338,12 +355,14 @@ def render_index(posts):
 
   <main class="page-wrap">
     <div class="hero">
-      <div class="hero-label">Daily dispatches</div>
+      <div class="hero-label">Weekly research</div>
       <h1>Commons<br/>Wire</h1>
-      <p class="hero-dek">Current events read against a framework. Power, capture, and the commons — in the news today.</p>
-      <p class="hero-note">Commons Wire is moving into <a href="https://autonomist.jason-edelman.org/">autonomist</a>, as a publication on the academic and economic side. The daily run here is off; these dispatches stay up.</p>
+      <p class="hero-dek">Research and economic analysis, read each week through a framework. Power, capture, and the commons.</p>
+      <p class="hero-note">Commons Wire is weekly, and part of <a href="https://power-explained.jason-edelman.org/" class="xl">Power Explained</a>. The daily dispatches below are its archive from 2026.</p>
     </div>
+    {weekly}
     <div class="posts-header">
+      <span class="posts-count">Daily archive</span>
       <span class="posts-count">{count_str}</span>
     </div>
     <div class="posts">

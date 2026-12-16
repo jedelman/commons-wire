@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Who Carries the Risk — Commons Wire</title>
+  <meta name="description" content="Flood insurance renewals fell most in lower-income communities after premiums were tied more closely to risk, California’s supportive housing faces rising costs, a brief sets out city tools from subsidies to public ownership, and a preprint argues wages share more of firms’ gains than the consensus holds: in our reading, four ways of asking who carries costs and who keeps gains." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <style>
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink: #1a1714; --paper: #f2ece0; --paper-mid: #e8dfc8;
+      --red: #a0291c; --rule: rgba(26,23,20,0.18); --rule-strong: rgba(26,23,20,0.45);
+      --display: 'Cormorant Garamond', Georgia, serif;
+      --body: 'Lora', Georgia, serif; --mono: 'DM Mono', monospace;
+      --max: 680px; --gutter: clamp(1.5rem, 5vw, 4rem);
+    }
+    html { font-size: 18px; scroll-behavior: smooth; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--body); line-height: 1.75; -webkit-font-smoothing: antialiased; }
+    header { border-bottom: 2px solid var(--ink); padding: 1.25rem var(--gutter) 1rem; }
+    .header-inner { max-width: var(--max); margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .site-name { font-family: var(--display); font-size: clamp(1rem,2.5vw,1.2rem); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+    .site-name:hover { color: var(--red); }
+    .header-links { display: flex; gap: 1.5rem; align-items: baseline; }
+    .header-link { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(26,23,20,0.45); text-decoration: none; }
+    .header-link:hover { color: var(--red); }
+    .page-wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+    .xl { color: var(--red); text-decoration: none; border-bottom: 1px solid rgba(160,41,28,0.28); transition: border-color 0.15s; }
+    .xl:hover { border-bottom-color: var(--red); }
+    footer { border-top: 1px solid var(--rule); padding: 2rem 0 3rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .footer-note { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(26,23,20,0.35); }
+    .footer-link { color: rgba(26,23,20,0.35); text-decoration: none; }
+    .footer-link:hover { color: var(--red); }
+
+    .kicker { padding: clamp(2rem,5vw,3.5rem) 0 1.5rem; border-bottom: 1px solid var(--rule-strong); margin-bottom: 2rem; }
+    .kicker-label { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .kicker-label::before { content: ''; display: block; width: 2rem; height: 1px; background: var(--red); flex-shrink: 0; }
+    .kicker-date { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(26,23,20,0.4); }
+    h1 { font-family: var(--display); font-size: clamp(2rem,7vw,3.2rem); font-weight: 700; line-height: 1.05; margin-bottom: 1rem; }
+    .dek { font-family: var(--display); font-size: clamp(1.05rem,2.5vw,1.25rem); font-style: italic; color: rgba(26,23,20,0.7); line-height: 1.55; }
+    .body-text { padding: 2rem 0; }
+    .body-text p { margin-bottom: 1.4rem; font-size: 1rem; line-height: 1.85; }
+    .body-text h2 { font-family: var(--display); font-size: 1.5rem; font-weight: 700; margin: 2rem 0 0.75rem; }
+    .body-text h3 { font-family: var(--display); font-size: 1.2rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
+    .body-text ul { margin: 0 0 1.4rem 1.2rem; }
+    .body-text li { margin-bottom: 0.6rem; line-height: 1.8; }
+    .read-list { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--rule); }
+    .read-list h2 { font-family: var(--mono); font-size: 0.62rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); margin-bottom: 1rem; }
+    .read-list ol { margin-left: 1.2rem; }
+    .read-list li { margin-bottom: 0.9rem; line-height: 1.5; font-size: 0.92rem; }
+    .read-meta { display: block; font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(26,23,20,0.45); margin-top: 0.2rem; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .kicker { animation: fadeUp 0.6s ease both; }
+    @media (prefers-reduced-motion: reduce) { .kicker { animation: none; } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <a href="../index.html" class="site-name">Commons Wire</a>
+      <nav class="header-links">
+        <a href="https://power-explained.jason-edelman.org/" class="header-link">Power Explained</a>
+        <a href="https://github.com/jedelman/commons-wire" class="header-link">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="kicker">
+      <div class="kicker-label">Weekly issue · 2026-W51</div>
+      <div class="kicker-date">December 15, 2026</div>
+    </div>
+
+    <h1>Who Carries the Risk</h1>
+    <p class="dek">Flood insurance renewals fell most in lower-income communities after premiums were tied more closely to risk, California’s supportive housing faces rising costs, a brief sets out city tools from subsidies to public ownership, and a preprint argues wages share more of firms’ gains than the consensus holds: in our reading, four ways of asking who carries costs and who keeps gains.</p>
+
+    <div class="body-text">
+      <h2>What the research found</h2>
+      <p>“In late 2021 and early 2022, the Federal Emergency Management Agency (FEMA), which administers the National Flood Insurance Program (NFIP), began implementing a reform designed to align premiums more closely with flood risk” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). “It lowered premiums for some policyholders and raised them for others, with annual caps limiting how quickly increases could phase in” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). José-Luis Cruz and Francesc Ortega, writing on the New York Fed’s Liberty Street Economics, followed the program’s policies on single-family homes: “Total policy counts declined from about 3.37 million in 2021 to 2.90 million in 2025, a drop of roughly 14 percent” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>), and “The decline was concentrated outside Special Flood Hazard Areas (SFHAs), where coverage is generally voluntary” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). Grouping census tracts by income, they find that after the reform “renewal rates in lower-income communities declined by roughly 1.3 to 1.6 percentage points relative to higher-income communities” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>), and that “within lower-income communities, declines were roughly twice as large among higher-risk properties as among lower-risk properties” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>).</p>
+      <p>On the Terner Center’s blog, Carolina Reid summarises a Terner Center research report on permanent supportive housing (PSH), homes with services for their residents, which the post calls “a cornerstone to California’s response to chronic homelessness” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). The sector grew fast: “between 2007 and 2025, the number of PSH beds in California grew from approximately 26,800 to more than 85,000” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). The report “finds that the sector now faces serious financial and operational risks” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). Among them are rising operating costs, insurance included: “Per-unit insurance costs at properties with PSH units more than doubled between 2018 and 2025, from approximately $560 to $1,270 per unit” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). The reserves set aside at development to pay for operations, known as COSRs, are running down: “rising costs are depleting COSRs faster than planned” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). The analysis suggests that “at least 10,500 PSH units, or about 13 percent of the state’s PSH inventory, could be at risk of loss in the next few years without additional investment and regulatory reforms” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>).</p>
+      <p>A new Roosevelt Institute brief for city governments, by Todd N. Tucker and Toyosi Odusola, sorts the industrial policy tools open to them into three sets: subsidies to businesses, services to businesses, and a third it calls “a more decisive break with the neoliberal era” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). That third set is “public options, in which the government directly produces goods and services or directly owns or allocates capital” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). The cities it discusses already hold a good deal, by its own estimate: “an estimated $195 billion in capital assets—more than their combined annual operating expenses” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). Its table of those assets lists six cities (Los Angeles, Seattle, Providence, Washington DC, Boston and New York City), though its text says seven.</p>
+      <p>And in a new preprint on arXiv, Manudeep Bhuller and Santiago Hermo revisit a measure of how far firms share their gains with their workers. “A common reading of the literature suggests that wages respond to productivity with a rent-sharing elasticity of around 0.1” (<a href="https://arxiv.org/abs/2612.21356" class="xl" target="_blank" rel="noopener">arXiv</a>): roughly, wages move a tenth as much as productivity, in proportion. They argue that a common way of scaling the data, normalizing demand shocks by firm size, biases conventional estimates down, and that “the rent-sharing elasticities are two to five times the current consensus value” (<a href="https://arxiv.org/abs/2612.21356" class="xl" target="_blank" rel="noopener">arXiv</a>).</p>
+      <h2>Content or routing?</h2>
+      <p>The question this Wire asks of everything, from <a href="https://github.com/jedelman/commons-wire/blob/main/FRAMEWORK.md" class="xl" target="_blank" rel="noopener">its framework</a> and <a href="https://power-explained.jason-edelman.org/" class="xl" target="_blank" rel="noopener">Power Explained</a>, is whether a change is in the content (what a system says, how it looks) or in the routing (who and what it moves, and where).</p>
+      <p>The flood insurance post’s authors frame the policy problem as a hard trade-off: “Policymakers face a difficult challenge: aligning insurance premiums more closely with risk without reducing coverage, particularly for lower-income households” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). Theory expected coverage to rise: “In an idealized insurance market, moving to risk-based pricing should increase coverage” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). Then: “The national data reveal a different pattern” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). Their explanation for why higher-risk properties left: “risk-based pricing raises the bill most for properties whose old premiums were farthest below expected losses” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>).</p>
+      <p>Our reading: the reform is a change of content, a price closer to each property’s risk, that is also a change of routing. Premiums based on broad flood-zone classifications, as the authors describe the old ones, pooled properties of different risk together; pricing each property closer to its own risk lowers some bills and raises others, and by the authors’ account the bills rose most where old premiums were farthest below expected losses. They measure renewals by flood risk, not by how much each bill changed; on their account, the higher-risk properties, whose bills likely rose most, were the ones less likely to stay in the pool. Two limits on that reading: the authors present the reform as a real trade-off between accuracy and coverage, and their income comparisons are by census tract, so they show where coverage fell, not which households let it go.</p>
+      <p>Our reading: the Roosevelt brief’s tools can be sorted the same way, by where they send public money. Subsidies send it to private firms; public options, the brief says, can be fiscally attractive, “pulling money into public coffers through user fees and returns on equity, rather than simply out the door as with grants and services” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). It calls business subsidies “the hardest to pull off, as they sometimes require lots of knowledge about what the private sector will do with the subsidies and what they wouldn’t do without them” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). But it doesn’t give up on them: “we argue that subsidies, used well, are an essential part of a city’s economic development arsenal” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>), and “The key to their proper use is to strengthen cities’ bargaining position in relation to private industry and to apply conditionalities to ensure that cities mold the industrial composition of a city toward socially and economically beneficial arenas” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). Our reading: the brief names an information problem (a city has to know what firms would do without its money), and its answer is bargaining power and conditions, not fewer subsidies.</p>
+      <p>Our reading: rent-sharing bears on a routing question, how a firm’s gains are divided between its owners and its workers. If the wage paper’s authors are right, wages track a firm’s productivity more closely than the consensus figure held.</p>
+      <h2>The commune layer</h2>
+      <p>The framework asks where people route care, knowledge and resources through each other rather than through a market or a state. None of this week’s items shows that layer.</p>
+      <p>The nearest is a question, not an example. Among the stakeholder recommendations the Terner Center post reports is help for providers to “transfer properties to mission-driven owners where needed” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>). Our reading: the question for supportive housing isn’t only whether more money arrives, but whose hands the buildings are in when the reserves run out.</p>
+      <h2>What we don&#39;t know</h2>
+      <ul><li>The flood insurance findings are early: the post is “based on our work in progress” (<a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">Liberty Street Economics</a>). Its income comparisons are by census tract, not by household, and it measures who renewed, not what became of the households that let their coverage go.</li><li>The Terner item is a blog post by Carolina Reid summarising a Terner Center research report; we read the post, not the report. It says that identifying the exact risks “will require better data on the finances and physical condition of PSH at the property level” (<a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Terner Center</a>).</li><li>The Roosevelt brief cites evaluations we didn’t check, among them an estimate by Bartik (2026) that business services “boost incomes by 5 percent, pay for themselves in fiscal terms, and are 2.5 times more effective at creating jobs than business subsidies” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>). It lists examples of each tool, and says their “inclusion here is not an endorsement of any one approach” (<a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Roosevelt Institute</a>).</li><li>We read the wage paper from its arXiv abstract alone, not the paper, so we haven’t seen its data or its methods beyond the abstract’s account.</li></ul>
+      <h2>A question to carry</h2>
+      <p>Where you live, which costs, of floods or of housing, are still shared, and which are being handed back to each household to carry alone?</p>
+    </div>
+
+    <section class="read-list" aria-labelledby="read-h">
+      <h2 id="read-h">What this issue read</h2>
+      <ol>
+        <li><a href="https://libertystreeteconomics.newyorkfed.org/2026/12/when-flood-insurance-prices-reflect-risk-who-stays-covered/" class="xl" target="_blank" rel="noopener">When Flood Insurance Prices Reflect Risk, Who Stays Covered?</a><span class="read-meta">Liberty Street Economics · December 14, 2026 · read in full</span></li>
+        <li><a href="https://ternercenter.berkeley.edu/blog/permanent-supportive-housing-at-a-crossroads-strengthening-resident-outcomes-amid-growing-system-challenges/" class="xl" target="_blank" rel="noopener">Permanent Supportive Housing at a Crossroads: Strengthening Resident Outcomes Amid Growing System Challenges</a><span class="read-meta">Terner Center for Housing Innovation · December 8, 2026 · read in full</span></li>
+        <li><a href="https://rooseveltinstitute.org/publications/cities-that-build/" class="xl" target="_blank" rel="noopener">Cities that Build: Industrial Policy Tools for America’s New Progressive Mayors</a><span class="read-meta">Roosevelt Institute · December 8, 2026 · read in full</span></li>
+        <li><a href="https://arxiv.org/abs/2612.21356" class="xl" target="_blank" rel="noopener">Dividing the Rents</a><span class="read-meta">arXiv General Economics · December 14, 2026 · read from its abstract</span></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="page-wrap">
+    <span class="footer-note">
+      <a href="../index.html" class="footer-link">← All issues</a>
+    </span>
+    <span class="footer-note">
+      Commons Wire is weekly, and part of <a href="https://power-explained.jason-edelman.org/" class="footer-link">Power Explained</a>. Read through <a href="https://github.com/jedelman/commons-wire/blob/main/FRAMEWORK.md" class="footer-link">its framework</a>.
+    </span>
+    <span class="footer-note">Quotations are their authors'; each links to its source.</span>
+  </footer>
+
+</body>
+</html>
