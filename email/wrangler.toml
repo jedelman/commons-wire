@@ -1,7 +1,8 @@
 # Commons Wire's email list: the sign-up and confirm pages, double opt-in, and each new weekly issue sent once
 # through Resend. Its own small Worker (Jason, 2026-12-15: "yep, small worker"). See README.md, "The email".
 # Deploy from this directory: `npx wrangler deploy` (or Workers Builds on this repository, root directory email/).
-name = "commons-wire-email"
+# The Worker Jason created in the dashboard (2026-12-16), which holds the secrets and the two dashboard vars below.
+name = "commons-wire"
 main = "main.js"
 # RPC to the Durable Object's methods needs a compatibility date of 2024-04-03 or later.
 compatibility_date = "2026-12-01"
@@ -9,12 +10,11 @@ compatibility_date = "2026-12-01"
 # text. (Secrets are always kept.)
 keep_vars = true
 
-# The proposed host. Uncomment once Jason has decided on it: custom_domain makes Cloudflare create the DNS record and
-# certificate, and needs the jason-edelman.org zone in the same Cloudflare account. Until then the Worker answers on
-# its workers.dev address only, and the confirmation links (PUBLIC_ORIGIN, below) point at a host that isn't served.
-# routes = [
-#   { pattern = "commons-wire.jason-edelman.org", custom_domain = true },
-# ]
+# The host. custom_domain makes Cloudflare create the DNS record and certificate (the jason-edelman.org zone is in the
+# same Cloudflare account). PUBLIC_ORIGIN, below, is this address.
+routes = [
+  { pattern = "commons-wire.jason-edelman.org", custom_domain = true },
+]
 
 # Hourly, at :17: send the newest published issue if it hasn't been sent (send.js).
 [triggers]
@@ -32,10 +32,10 @@ not_found_handling = "404-page"
 PUBLIC_ORIGIN = "https://commons-wire.jason-edelman.org"
 # The published site the hourly run reads issues/index.json from. No redirect is followed: if Pages moves, change this.
 SITE_URL = "https://jedelman.github.io/commons-wire/"
-# Off until both are set, and the secrets below: the Resend segment subscribers are added to, and the sender, on a
-# domain verified in Resend (e.g. "Commons Wire <wire@your-verified-domain>").
-RESEND_SEGMENT_ID = ""
-NEWSLETTER_FROM = ""
+# RESEND_SEGMENT_ID (the Resend segment subscribers are added to) and NEWSLETTER_FROM (the sender, on a domain
+# verified in Resend) are set in the dashboard, as plain-text variables, and deliberately not listed here: a var listed
+# in this file overrides the dashboard's on every deploy, and keep_vars keeps the ones it doesn't list. The Worker is
+# off until both are set, and the secrets below.
 # Sign-ups per visitor per UTC day, and confirmation emails per UTC day for the whole site.
 NEWSLETTER_PER_VISITOR_DAILY = "5"
 NEWSLETTER_CONFIRMS_DAILY = "100"

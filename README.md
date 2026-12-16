@@ -168,10 +168,12 @@ What Jason sets, in this order:
 3. **A segment** in Resend for Commons Wire's subscribers. Its id goes in `RESEND_SEGMENT_ID`.
 4. **The secrets.** From `email/`: `npx wrangler secret put RESEND_API_KEY`, and `npx wrangler secret put IP_SALT` (any
    long random string).
-5. **The vars**, in `email/wrangler.toml` under `[vars]`: `RESEND_SEGMENT_ID`, and `NEWSLETTER_FROM`, an address on the
-   verified domain, e.g. `Commons Wire <wire@…>`. (A var listed in the file overrides the dashboard's on every deploy.)
-6. **The host.** Uncomment the route for commons-wire.jason-edelman.org in `email/wrangler.toml`. It needs the
-   jason-edelman.org zone in the same Cloudflare account; Cloudflare creates the DNS record. `PUBLIC_ORIGIN`, where the
+5. **The vars**, in the dashboard (the Worker, `commons-wire` → Settings → Variables and Secrets), as plain text:
+   `RESEND_SEGMENT_ID`, and `NEWSLETTER_FROM`, an address on the verified domain, e.g. `Commons Wire <wire@…>`. They're
+   left out of `email/wrangler.toml` on purpose: a var listed there overrides the dashboard's on every deploy, and
+   `keep_vars` keeps the ones it doesn't list.
+6. **The host.** The route for commons-wire.jason-edelman.org is in `email/wrangler.toml` (on since 2026-12-16). It
+   needs the jason-edelman.org zone in the same Cloudflare account; Cloudflare creates the DNS record. `PUBLIC_ORIGIN`, where the
    confirmation links point and the only host that signs anyone up, is already that address.
 7. **Deploy**: connect Workers Builds to this repository with root directory `email/` (its deploy command,
    `npx wrangler deploy`, as it is), or run `npx wrangler deploy` from `email/`. The first deploy creates the ledger
