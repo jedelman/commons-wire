@@ -1,0 +1,55 @@
+/* Commons Wire by email: the site's look (scripts/generate_index.py and scripts/render.mjs), as a file, since the
+   pages' Content-Security-Policy allows no inline style. */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #1a1714; --paper: #f2ece0; --paper-mid: #e8dfc8;
+  --red: #a0291c; --rule: rgba(26,23,20,0.18); --rule-strong: rgba(26,23,20,0.45);
+  --display: 'Cormorant Garamond', Georgia, serif;
+  --body: 'Lora', Georgia, serif; --mono: 'DM Mono', monospace;
+  --max: 680px; --gutter: clamp(1.5rem, 5vw, 4rem);
+}
+html { font-size: 18px; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); line-height: 1.75; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+header { border-bottom: 2px solid var(--ink); padding: 1.25rem var(--gutter) 1rem; }
+.header-inner { max-width: var(--max); margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.site-name { font-family: var(--display); font-size: clamp(1rem,2.5vw,1.2rem); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+.site-name:hover { color: var(--red); }
+.header-links { display: flex; gap: 1.5rem; align-items: baseline; }
+.header-link { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(26,23,20,0.45); text-decoration: none; }
+.header-link:hover { color: var(--red); }
+.page-wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+.xl { color: var(--red); text-decoration: none; border-bottom: 1px solid rgba(160,41,28,0.28); transition: border-color 0.15s; }
+.xl:hover { border-bottom-color: var(--red); }
+footer { border-top: 1px solid var(--rule); padding: 2rem 0 3rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.footer-note { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(26,23,20,0.35); }
+.footer-link { color: rgba(26,23,20,0.35); text-decoration: none; }
+.footer-link:hover { color: var(--red); }
+
+.hero { padding: clamp(2.5rem,6vw,4rem) 0 2rem; border-bottom: 1px solid var(--rule-strong); }
+.hero-label { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+.hero-label::before { content: ''; display: block; width: 2rem; height: 1px; background: var(--red); flex-shrink: 0; }
+.hero h1 { font-family: var(--display); font-size: clamp(2.5rem,8vw,4rem); font-weight: 700; line-height: 1.0; margin-bottom: 1rem; }
+.hero-dek { font-family: var(--display); font-size: clamp(1.05rem,2.5vw,1.3rem); font-style: italic; color: rgba(26,23,20,0.7); line-height: 1.55; max-width: 500px; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.hero { animation: fadeUp 0.6s ease both; }
+@media (prefers-reduced-motion: reduce) { .hero { animation: none; } }
+
+.body-text { padding: 2rem 0 3rem; }
+.body-text p { margin-bottom: 1.4rem; font-size: 1rem; line-height: 1.85; }
+.body-text ul { margin: 0 0 1.4rem 1.2rem; }
+.body-text li { margin-bottom: 0.6rem; line-height: 1.8; }
+
+/* the form and its answer */
+.signup { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; padding: 1.25rem 0 1.5rem; margin-bottom: 1.4rem; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.signup label { display: flex; flex-direction: column; gap: 0.35rem; flex: 1 1 16rem; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(26,23,20,0.55); }
+.signup input { font-family: var(--body); font-size: 1rem; color: var(--ink); background: #fbf8f1; border: 1px solid var(--rule-strong); border-radius: 0; padding: 0.55rem 0.7rem; letter-spacing: normal; text-transform: none; }
+.signup input:focus { outline: 2px solid var(--red); outline-offset: 1px; border-color: var(--ink); }
+button { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--paper); background: var(--red); border: 1px solid var(--red); border-radius: 0; padding: 0.75rem 1.2rem; cursor: pointer; }
+button:hover { background: var(--ink); border-color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button:disabled { opacity: 0.55; cursor: default; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.status { font-family: var(--display); font-size: 1.15rem; font-style: italic; line-height: 1.55; margin-bottom: 1.4rem; }
+.status:empty { display: none; }
+.status.bad { color: var(--red); font-style: normal; }

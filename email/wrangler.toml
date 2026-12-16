@@ -1,0 +1,80 @@
+# Commons Wire's email list: the sign-up and confirm pages, double opt-in, and each new weekly issue sent once
+# through Resend. Its own small Worker (Jason, 2026-12-15: "yep, small worker"). See README.md, "The email".
+# Deploy from this directory: `npx wrangler deploy` (or Workers Builds on this repository, root directory email/).
+# The Worker Jason created in the dashboard (2026-12-16), which holds the secrets and the two dashboard vars below.
+name = "commons-wire"
+main = "main.js"
+# RPC to the Durable Object's methods needs a compatibility date of 2024-04-03 or later.
+compatibility_date = "2026-12-01"
+# Keep variables set in the dashboard that this file doesn't list, so a deploy never wipes one entered there as plain
+# text. (Secrets are always kept.)
+keep_vars = true
+
+# The host. custom_domain makes Cloudflare create the DNS record and certificate (the jason-edelman.org zone is in the
+# same Cloudflare account). PUBLIC_ORIGIN, below, is this address.
+routes = [
+  { pattern = "commons-wire.jason-edelman.org", custom_domain = true },
+]
+
+# Hourly, at :17: send the newest published issue if it hasn't been sent (send.js).
+[triggers]
+crons = ["17 * * * *"]
+
+# The pages are served through the Worker, so every response gets the same security headers.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[vars]
+# Where the confirmation links point: this Worker's own address, and the only host that signs anyone up.
+PUBLIC_ORIGIN = "https://commons-wire.jason-edelman.org"
+# The published site the hourly run reads issues/index.json from. No redirect is followed: if Pages moves, change this.
+SITE_URL = "https://jedelman.github.io/commons-wire/"
+# RESEND_SEGMENT_ID (the Resend segment subscribers are added to) and NEWSLETTER_FROM (the sender, on a domain
+# verified in Resend) are set in the dashboard, as plain-text variables, and deliberately not listed here: a var listed
+# in this file overrides the dashboard's on every deploy, and keep_vars keeps the ones it doesn't list. The Worker is
+# off until both are set, and the secrets below.
+# Sign-ups per visitor per UTC day, and confirmation emails per UTC day for the whole site.
+NEWSLETTER_PER_VISITOR_DAILY = "5"
+NEWSLETTER_CONFIRMS_DAILY = "100"
+# An issue dated more than this many days ago isn't sent (the list switched on late, or sending was off). A send that
+# fails is tried again every hour until then. A skip for age isn't recorded: raising this lets an unsent newest issue
+# inside the new window go (which is how to try again a week that ran out of time).
+NEWSLETTER_MAX_AGE_DAYS = "14"
+# The first week that may be sent, e.g. "2026-W52"; empty for any. To open the list without sending the newest issue,
+# set this to the week after it. No week before it is ever sent. Anything but a week stops every send, with an alert.
+NEWSLETTER_FIRST_WEEK = ""
+
+# The ledger: one SQLite-backed Durable Object (class Ledger in main.js, logic in ledger.js) that holds what must be
+# decided once: each week's send (the claim, the tries, what left), the day's sign-up counts, and pending confirmations
+# (each address encrypted under its link's token, for two days). Created by the first deploy, from the migration below;
+# there is nothing to set up. Without the binding the sign-up refuses and nothing is sent (fails closed).
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger"]
+
+# POSTs to /api/subscribe and /api/confirm: at most 10 a minute per visitor (an HMAC of the network address), checked
+# in the Worker before the ledger is called (worker.js). Cloudflare's rate limiter counts at each location, loosely: it
+# keeps a flood off the one Durable Object; the ledger's daily limits stay exact. namespace_id is any number chosen for
+# this Worker, unique in the account; there is nothing to create.
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# Secrets (never in this file):
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put IP_SALT          # any long random string; keys the per-visitor and per-inbox limits
+
+# Console output only: no invocation logs (they would carry request URLs and headers). The Worker's own lines never
+# hold an address.
+[observability]
+enabled = true
+[observability.logs]
+invocation_logs = false

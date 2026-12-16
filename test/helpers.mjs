@@ -48,3 +48,61 @@ export function fakeFetch(routes = web()) {
   f.calls = calls;
   return f;
 }
+
+// ── The ledger's Durable Object, in memory ────────────────────────────────────────────────────────────────────────
+
+/**
+ * ctx.storage.kv as a SQLite-backed Durable Object has it: synchronous get, put, delete, and list in key order. Values
+ * are copied in and out, as storage does.
+ */
+export function syncStorage(m = new Map()) {
+  const copy = (v) => (v === undefined ? undefined : structuredClone(v));
+  return {
+    m,
+    get: (k) => copy(m.get(k)),
+    put: (k, v) => { m.set(k, copy(v)); },
+    delete: (k) => m.delete(k),
+    list: ({ prefix = '' } = {}) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => [k, copy(v)])),
+  };
+}
+
+/**
+ * A stand-in for the LEDGER binding: idFromName, get, and a stub whose methods are LedgerState's, called as RPC is. Each
+ * call is asynchronous (it takes `latency` ms, both ways, so calls from requests in parallel interleave), its arguments
+ * and result are copied, and the method itself runs whole: what a Durable Object promises for a method that doesn't
+ * await. `names` records each idFromName.
+ *
+ * `racy: true` is the control: each call reads the storage, waits, and only then decides and writes, as a store
+ * without a single writer (Workers KV) does. The tests in parallel must fail against it.
+ *
+ * The ledger's clock (the Durable Object's Date.now()) is the real one until `setTime(ms)` sets it.
+ */
+export function fakeLedger(LedgerState, LEDGER_METHODS, { latency = 1, racy = false } = {}) {
+  const storage = syncStorage();
+  let time = null;
+  const clock = () => time ?? Date.now();
+  const state = new LedgerState(storage, clock);
+  const wait = () => new Promise((ok) => setTimeout(ok, latency));
+  const run = async (name, args) => {
+    if (!racy) return state[name](...args);
+    const view = syncStorage(new Map([...storage.m].map(([k, v]) => [k, structuredClone(v)])));
+    const writes = [];
+    const put = view.put, del = view.delete;
+    view.put = (k, v) => { writes.push([k, structuredClone(v)]); put(k, v); };
+    view.delete = (k) => { writes.push([k, undefined]); return del(k); };
+    await wait();
+    const out = new LedgerState(view, clock)[name](...args);
+    for (const [k, v] of writes) (v === undefined ? storage.m.delete(k) : storage.m.set(k, v));
+    return out;
+  };
+  const stub = Object.fromEntries(LEDGER_METHODS.map((name) => [name, async (...args) => {
+    await wait();
+    const out = await run(name, structuredClone(args));
+    await wait();
+    return out === undefined ? undefined : structuredClone(out);
+  }]));
+  const names = [];
+  return { idFromName: (n) => { names.push(n); return `id:${n}`; }, get: (id) => { assert(id === 'id:ledger'); return stub; }, names, storage, state, stub, setTime: (ms) => { time = ms; } };
+}
+
+function assert(ok) { if (!ok) throw new Error('the ledger is one instance, named "ledger"'); }

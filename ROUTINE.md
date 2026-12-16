@@ -14,8 +14,9 @@ power-explained, not autonomist - they're related but commons-wire can be its ow
 Each week's issue reads the week's **research and economic analysis** on its subjects (in `wire/sources.json`)
 through this repo's `FRAMEWORK.md`. Not the day's news, and not opinion. Every quotation is checked against its source by
 `scripts/verify.mjs`, and every figure must appear in a source the issue quotes. The issue is a markdown file,
-`issues/<YYYY-Www>.md`, rendered to a web page, an email-ready page and plain text by `scripts/render.mjs`. Nothing is
-sent: who sends the email is not decided yet.
+`issues/<YYYY-Www>.md`, rendered to a web page, an email-ready page and plain text by `scripts/render.mjs`. The routine
+sends nothing. Once Jason merges an issue and Pages publishes it, the email Worker in `email/` sends it to the list
+(README, "The email").
 
 ## The scheduled task
 
@@ -285,7 +286,8 @@ against the cited work's own words.
       weight, and why;
     - the checks: verify's last line, `render.mjs --check`, `npm test`, and the fresh-context check: whether it ran,
       what it found in each category, and what you fixed (or that it couldn't run, and your own pass isn't independent);
-    - that the email-ready files (`issues/<week>.email.html`, `.txt`) are ready, and nothing was sent.
+    - that the email-ready files (`issues/<week>.email.html`, `.txt`) are ready and nothing was sent, and that once the
+      list is open, merging publishes the issue and the email Worker sends it to the list within the hour.
 
     End the body with:
 

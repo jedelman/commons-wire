@@ -17,6 +17,8 @@ ROOT = Path(__file__).parent.parent
 POSTS_DIR = ROOT / "posts"
 WEEKLY_START = "<!-- weekly-issues:start (written by scripts/render.mjs) -->"
 WEEKLY_END = "<!-- weekly-issues:end -->"
+# The email list's sign-up page (email/, the Worker that sends each weekly issue); render.mjs links it from each issue.
+BY_EMAIL = "https://commons-wire.jason-edelman.org/"
 
 
 def weekly_block():
@@ -347,6 +349,7 @@ def render_index(posts, weekly=None):
     <div class="header-inner">
       <a href="index.html" class="site-name">Commons Wire</a>
       <nav class="header-links">
+        <a href="{BY_EMAIL}" class="header-link">Get it by email</a>
         <a href="https://power-explained.jason-edelman.org/" class="header-link">Power Explained</a>
         <a href="https://github.com/jedelman/commons-wire" class="header-link">Source</a>
       </nav>
@@ -359,6 +362,7 @@ def render_index(posts, weekly=None):
       <h1>Commons<br/>Wire</h1>
       <p class="hero-dek">Research and economic analysis, read each week through a framework. Power, capture, and the commons.</p>
       <p class="hero-note">Commons Wire is weekly, and part of <a href="https://power-explained.jason-edelman.org/" class="xl">Power Explained</a>. The daily dispatches below are its archive from 2026.</p>
+      <p class="hero-note"><a href="{BY_EMAIL}" class="xl">Get it by email</a>: each weekly issue, once, when it's published.</p>
     </div>
     {weekly}
     <div class="posts-header">
