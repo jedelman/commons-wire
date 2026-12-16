@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadIssue, isVerified, issuePage, issueEmail, issueText, updateIndex, build, wrap, START, END } from '../scripts/render.mjs';
+import { loadIssue, isVerified, issuePage, issueEmail, issueText, updateIndex, build, wrap, manifest, START, END, BY_EMAIL, NOTICE_MARK } from '../scripts/render.mjs';
 import { checkIssue, textGetter } from '../scripts/verify.mjs';
 import { fakeFetch, fixture, web, SECTIONS } from './helpers.mjs';
 
@@ -29,6 +29,7 @@ test('the web page is in the site\'s look, escapes every text, and carries no sc
   assert.ok(html.includes('<li>“Shared ownership &amp; limited equity kept homes affordable”'));
   assert.ok(html.includes('<span class="read-meta">Journal Example · December 14, 2026 · read from its abstract</span>'));
   assert.ok(html.includes('href="../index.html"'));
+  assert.ok(html.includes(`<a href="${BY_EMAIL}" class="header-link">Get it by email</a>`));
 });
 
 test('the email is one column of inline styles with absolute links', () => {
@@ -38,6 +39,25 @@ test('the email is one column of inline styles with absolute links', () => {
   assert.ok(html.includes('https://jedelman.github.io/commons-wire/issues/2026-W51.html'));
   assert.ok(/<p style="[^"]+">The study finds/.test(html));
   assert.ok(html.includes('&lt;script&gt;'));
+  // one mark, in the email's last row, where the email Worker puts its notice and unsubscribe link
+  assert.equal(html.split(NOTICE_MARK).length, 2);
+  assert.ok(html.indexOf(NOTICE_MARK) > html.indexOf('Quotations are their authors'));
+});
+
+test('the manifest the email Worker reads: every published issue, newest first, with absolute links', () => {
+  const m = JSON.parse(manifest([issue, { ...issue, week: '2026-W52', date: '2026-12-22', title: 'Later' }]));
+  assert.equal(m.site, 'https://jedelman.github.io/commons-wire/');
+  assert.deepEqual(m.issues.map((i) => i.week), ['2026-W52', '2026-W51']);
+  assert.deepEqual(m.issues[1], {
+    week: '2026-W51',
+    date: '2026-12-15',
+    title: 'Who keeps the pool: a test issue',
+    summary: issue.summary,
+    url: 'https://jedelman.github.io/commons-wire/issues/2026-W51.html',
+    email_html: 'https://jedelman.github.io/commons-wire/issues/2026-W51.email.html',
+    email_text: 'https://jedelman.github.io/commons-wire/issues/2026-W51.txt',
+  });
+  assert.deepEqual(JSON.parse(manifest([])), { site: 'https://jedelman.github.io/commons-wire/', issues: [] });
 });
 
 test('the plain text keeps the words and spells out the links', () => {
@@ -79,11 +99,13 @@ test('an issue is rendered only once verify has recorded its quotes', async () =
     writeFileSync(join(root, 'index.html'), INDEX);
     const refused = build(root, {});
     assert.match(refused.problems[0], /2026-W51: not verified/);
-    assert.deepEqual(Object.keys(refused.files), ['index.html']);
+    assert.deepEqual(Object.keys(refused.files).sort(), ['index.html', 'issues/index.json']);
+    assert.deepEqual(JSON.parse(refused.files['issues/index.json']).issues, [], 'an unverified issue isn\'t in the manifest');
     assert.ok(refused.files['index.html'].includes(`${START}\n    ${END}`));
     const built = build(root, { '2026-W51': record });
     assert.deepEqual(built.problems, []);
-    assert.deepEqual(Object.keys(built.files).sort(), ['index.html', 'issues/2026-W51.email.html', 'issues/2026-W51.html', 'issues/2026-W51.txt']);
+    assert.deepEqual(Object.keys(built.files).sort(), ['index.html', 'issues/2026-W51.email.html', 'issues/2026-W51.html', 'issues/2026-W51.txt', 'issues/index.json']);
+    assert.deepEqual(JSON.parse(built.files['issues/index.json']).issues.map((i) => i.week), ['2026-W51']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

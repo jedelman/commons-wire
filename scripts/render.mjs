@@ -6,7 +6,8 @@
 //
 // For each issue it writes issues/<week>.html (the site's look, from scripts/generate_index.py), an email-ready
 // issues/<week>.email.html (inline styles, no stylesheet, absolute links) and issues/<week>.txt. On index.html it
-// fills the "Weekly issues" list between its markers, above the daily archive, which stays as it is.
+// fills the "Weekly issues" list between its markers, above the daily archive, which stays as it is. And it writes
+// issues/index.json, the manifest of published issues that the email Worker (email/) reads to send each one once.
 // Every piece of text is escaped; no page carries a script. An issue is rendered only once scripts/verify.mjs has
 // recorded every one of its quotes in issues/verified.json (as the research watch's render.mjs refuses an
 // unverified item).
@@ -20,6 +21,13 @@ export const END = '<!-- weekly-issues:end -->';
 const POWER_EXPLAINED = 'https://power-explained.jason-edelman.org/';
 const SOURCE = 'https://github.com/jedelman/commons-wire';
 const FRAMEWORK = 'https://github.com/jedelman/commons-wire/blob/main/FRAMEWORK.md';
+/** The sign-up page of the email list (email/, the Worker that sends each issue). */
+export const BY_EMAIL = 'https://commons-wire.jason-edelman.org/';
+/**
+ * Where the email Worker puts its notice and unsubscribe link in an issue's email (email/send.js, NOTICE_MARK): a
+ * row of its own at the end. Content is escaped, so no issue can write this comment.
+ */
+export const NOTICE_MARK = '<!-- commons-wire:email-notice -->';
 
 /** An issue as the pages need it, or throws with what's wrong. */
 export function loadIssue(src, week) {
@@ -142,6 +150,7 @@ ${ISSUE_CSS}
     <div class="header-inner">
       <a href="../index.html" class="site-name">Commons Wire</a>
       <nav class="header-links">
+        <a href="${BY_EMAIL}" class="header-link">Get it by email</a>
         <a href="${POWER_EXPLAINED}" class="header-link">Power Explained</a>
         <a href="${SOURCE}" class="header-link">Source</a>
       </nav>
@@ -171,7 +180,7 @@ ${items}
 
   <footer class="page-wrap">
     <span class="footer-note">
-      <a href="../index.html" class="footer-link">← All issues</a>
+      <a href="../index.html" class="footer-link">← All issues</a> · <a href="${BY_EMAIL}" class="footer-link">Get it by email</a>
     </span>
     <span class="footer-note">
       Commons Wire is weekly, and part of <a href="${POWER_EXPLAINED}" class="footer-link">Power Explained</a>. Read through <a href="${FRAMEWORK}" class="footer-link">its framework</a>.
@@ -230,6 +239,7 @@ ${items}
 Read this issue on the web: <a href="${web}" style="color:${C.mute};text-decoration:underline;">${web}</a><br>
 Commons Wire is weekly, and part of <a href="${POWER_EXPLAINED}" style="color:${C.mute};text-decoration:underline;">Power Explained</a>. Quotations are their authors'; each links to its source.
 </td></tr>
+${NOTICE_MARK}
 </table>
 </td></tr>
 </table>
@@ -267,6 +277,20 @@ export function issueText(issue) {
   issue.items.forEach((it, i) => out.push(wrap(`${i + 1}. ${it.title}`, 69).replace(/\n/g, '\n   '), wrap(itemNote(it, ', '), 72, '   '), `   ${it.url}`, ''));
   out.push('--', wrap(`On the web: ${SITE}issues/${issue.week}.html`), wrap(`Commons Wire is weekly, and part of Power Explained: ${POWER_EXPLAINED}`), wrap("Quotations are their authors'; each links to its source."), '');
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// ── The manifest the email Worker reads (email/send.js): every published issue, newest first, with absolute links
+export function manifest(issues) {
+  const list = [...issues].sort((a, b) => b.week.localeCompare(a.week)).map((i) => ({
+    week: i.week,
+    date: i.date,
+    title: i.title,
+    summary: i.summary,
+    url: `${SITE}issues/${i.week}.html`,
+    email_html: `${SITE}issues/${i.week}.email.html`,
+    email_text: `${SITE}issues/${i.week}.txt`,
+  }));
+  return `${JSON.stringify({ site: SITE, issues: list }, null, 2)}\n`;
 }
 
 // ── The front page's list of issues
@@ -318,8 +342,10 @@ export function build(root = ROOT, records = readJSON(join(root, 'issues/verifie
     files[`issues/${week}.email.html`] = issueEmail(issue);
     files[`issues/${week}.txt`] = issueText(issue);
   }
+  issues.sort((a, b) => b.week.localeCompare(a.week));
+  files['issues/index.json'] = manifest(issues);
   const indexFile = join(root, 'index.html');
-  if (existsSync(indexFile)) files['index.html'] = updateIndex(readFileSync(indexFile, 'utf8'), issues.sort((a, b) => b.week.localeCompare(a.week)));
+  if (existsSync(indexFile)) files['index.html'] = updateIndex(readFileSync(indexFile, 'utf8'), issues);
   return { files, problems, issues };
 }
 
