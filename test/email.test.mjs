@@ -354,7 +354,7 @@ test('confirm: a new address is read, created with only its address on a 404, re
   assert.equal(r.calls[3].query.limit, '100');
   // the address is gone from the ledger once confirmed
   assert.equal(keys(e, 'pending:').length, 0);
-  assert.equal((await confirm({ env: e, body: { token: t }, fetch: r.f })).status, 400);
+  assert.equal((await confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW + 120_000 })).status, 400);
   assert.equal(r.calls.length, 5);
   assert.equal((await confirm({ env: env({ RESEND_SEGMENT_ID: '' }), body: { token: t }, fetch: r.f })).status, 503);
 });
@@ -364,7 +364,7 @@ test('confirm: the address goes into every path encoded', async () => {
   const e = env();
   const t = await pendingToken(e, email);
   const r = contact({ path: encodeURIComponent(email), exists: false });
-  assert.equal((await confirm({ env: e, body: { token: t }, fetch: r.f })).status, 200, JSON.stringify(r.calls));
+  assert.equal((await confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW })).status, 200, JSON.stringify(r.calls));
   assert.equal(r.calls[0].path, '/contacts/a%2Fb%3Fc%23d%25e%2Bf%40b.org');
   assert.equal(r.calls[0].search, '');
   assert.deepEqual(r.calls[1].body, { email });
@@ -373,24 +373,24 @@ test('confirm: the address goes into every path encoded', async () => {
 test('confirm: an existing contact is added to the segment, once; one in it already changes nothing', async () => {
   const e1 = env();
   const r1 = contact({ segments: ['seg-1'] });
-  assert.equal((await confirm({ env: e1, body: { token: await pendingToken(e1) }, fetch: r1.f })).status, 200);
+  assert.equal((await confirm({ env: e1, body: { token: await pendingToken(e1) }, fetch: r1.f, now: NOW })).status, 200);
   assert.deepEqual(r1.list(), ['GET /contacts/a%40b.org', 'GET /contacts/c-1/segments']);
   // in another list's segment: added here, and nothing else is touched
   const e2 = env();
   const r2 = contact({ segments: ['seg-other'] });
-  assert.equal((await confirm({ env: e2, body: { token: await pendingToken(e2) }, fetch: r2.f })).status, 200);
+  assert.equal((await confirm({ env: e2, body: { token: await pendingToken(e2) }, fetch: r2.f, now: NOW })).status, 200);
   assert.deepEqual(r2.list(), ['GET /contacts/a%40b.org', 'GET /contacts/c-1/segments', 'POST /contacts/c-1/segments/seg-1']);
   // its segments over more than one page: read on until this one is found
   const e3 = env();
   const r3 = contact({ segments: ['s-a', 's-b', 's-c', 'seg-1'], pageSize: 2 });
-  assert.equal((await confirm({ env: e3, body: { token: await pendingToken(e3) }, fetch: r3.f })).status, 200);
+  assert.equal((await confirm({ env: e3, body: { token: await pendingToken(e3) }, fetch: r3.f, now: NOW })).status, 200);
   assert.deepEqual(r3.list(), ['GET /contacts/a%40b.org', 'GET /contacts/c-1/segments', 'GET /contacts/c-1/segments']);
   assert.equal(r3.calls[2].query.after, 's-b');
   // created by someone else between reading and creating (a conflict): read again and handled the same way
   const e4 = env();
   let reads = 0;
   const race = fake({ 'GET /contacts/a%40b.org': () => (reads++ ? [200, { id: 'c-1', unsubscribed: false }] : [404, {}]), 'POST /contacts': [409, { name: 'conflict' }], 'GET /contacts/c-1/segments': [200, { data: [] }], 'POST /contacts/c-1/segments/seg-1': [200, {}] });
-  assert.equal((await confirm({ env: e4, body: { token: await pendingToken(e4) }, fetch: race.f })).status, 200, JSON.stringify(race.calls));
+  assert.equal((await confirm({ env: e4, body: { token: await pendingToken(e4) }, fetch: race.f, now: NOW })).status, 200, JSON.stringify(race.calls));
 });
 
 test('confirm: an address that unsubscribed is never signed up again from this page, nothing in Resend is changed, and the page says why', async () => {
@@ -399,7 +399,7 @@ test('confirm: an address that unsubscribed is never signed up again from this p
     const e = env();
     const t = await pendingToken(e);
     const r = contact({ unsubscribed, segments: ['seg-other'] });
-    const { value: out, out: logged } = await quiet(() => confirm({ env: e, body: { token: t }, fetch: r.f }));
+    const { value: out, out: logged } = await quiet(() => confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW }));
     assert.equal(out.status, 409);
     assert.equal(out.body.error, UNSUBSCRIBED);
     assert.equal(UNSUBSCRIBED, "This address has unsubscribed from these emails before, so it can't be signed up again from this page.");
@@ -419,7 +419,7 @@ test('confirm: fails closed when Resend is down, and the link still works later;
     const e = env();
     const t = await pendingToken(e);
     const r = fake(routes);
-    assert.equal((await quiet(() => confirm({ env: e, body: { token: t }, fetch: r.f }))).value.status, 502);
+    assert.equal((await quiet(() => confirm({ env: e, body: { token: t }, fetch: r.f, now: NOW }))).value.status, 502);
     assert.equal(keys(e, 'pending:').length, 1);
   }
   const e = env();
